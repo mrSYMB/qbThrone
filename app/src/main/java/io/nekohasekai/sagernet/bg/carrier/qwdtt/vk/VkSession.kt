@@ -28,6 +28,7 @@ object VkSession {
     private const val WEB_APP_ID = "6287487"
     private const val TOKEN_TTL_MS = 6 * 60 * 60_000L
     private const val TOKEN_FILE = "vk_access_token"
+    private const val COOKIE_FILE = "vk_cookies.txt"
     private val tokenLock = Any()
 
     private val client by lazy {
@@ -51,7 +52,7 @@ object VkSession {
         if (token != null && System.currentTimeMillis() - token.second < TOKEN_TTL_MS) {
             return true
         }
-        return remixsid().isNotBlank()
+        return remixsid().isNotBlank() || persistedCookies(context).isNotBlank()
     }
 
     fun remixsid(): String {
@@ -96,6 +97,12 @@ object VkSession {
         cm.flush()
         prefs(context).edit().clear().apply()
         runCatching { tokenFile(context).delete() }
+        runCatching { cookieFile(context).delete() }
+    }
+
+    /** Copies the UI process WebView cookies to the cross-process file. */
+    fun persistCookies(context: Context) {
+        writeCookies(context, cookieHeader())
     }
 
     /** Cached API token, refreshed through login.vk.ru as the web client does. */
@@ -112,6 +119,7 @@ object VkSession {
                 .getOrNull()
             if (fresh != null) {
                 writeToken(context, fresh)
+                writeCookies(context, cookieHeader())
                 Logs.i("$TAG: web token ok")
                 return@withContext fresh
             }
@@ -124,6 +132,24 @@ object VkSession {
         }
 
     private fun tokenFile(context: Context) = File(context.filesDir, TOKEN_FILE)
+    private fun cookieFile(context: Context) = File(context.filesDir, COOKIE_FILE)
+
+    private fun persistedCookies(context: Context): String = runCatching {
+        cookieFile(context).takeIf { it.isFile }?.readText()?.trim().orEmpty()
+    }.getOrDefault("")
+
+    private fun writeCookies(context: Context, cookies: String) {
+        if (cookies.isBlank()) return
+        runCatching {
+            val file = cookieFile(context)
+            val temp = File(file.parentFile, "$COOKIE_FILE.tmp")
+            temp.writeText(cookies)
+            if (!temp.renameTo(file)) {
+                file.delete()
+                temp.renameTo(file)
+            }
+        }
+    }
 
     /** Migrates the 25-minute SharedPreferences token of older builds to the cross-process file. */
     private fun currentToken(context: Context): Pair<String, Long>? {
@@ -163,6 +189,7 @@ object VkSession {
         val cm = CookieManager.getInstance()
         for (domain in listOf("vk.ru", "vk.com")) {
             val cookies = cm.getCookie("https://login.$domain/").orEmpty()
+                .ifBlank { persistedCookies(context) }
             if (cookies.isBlank()) continue
             val form = FormBody.Builder()
                 .add("version", "1")
@@ -255,63 +282,79 @@ object VkApiJoin {
     suspend fun join(context: Context, hash: String): Result<VkTurnCreds> =
         withContext(Dispatchers.IO) {
             val clean = stripVkUrl(hash.trim())
-            val result = runCatching {
-                val token = VkSession.token(context) ?: error("нет токена VK")
-                val ua = android.webkit.WebSettings.getDefaultUserAgent(context)
-
-                val callTokenResp = post(
-                    "https://api.vk.ru/method/messages.getCallToken?v=$API_VERSION",
-                    FormBody.Builder().add("access_token", token).build(),
-                    ua,
-                )
-                apiError(callTokenResp)?.let { error("getCallToken: $it") }
-                val callResp = callTokenResp.optJSONObject("response")
-                    ?: error("getCallToken: нет response")
-                val callToken = callResp.optString("token").ifBlank { error("getCallToken: нет token") }
-                val endpoint = okEndpoint(callResp.optString("api_base_url"))
-
-                val sessionData = JSONObject()
-                    .put("version", 3)
-                    .put("device_id", deviceId(context, clean))
-                    .put("client_version", 1.1)
-                    .put("client_type", "SDK_JS")
-                    .put("auth_token", callToken)
-                    .toString()
-                val login = post(
-                    endpoint,
-                    FormBody.Builder()
-                        .add("session_data", sessionData)
-                        .add("method", "auth.anonymLogin")
-                        .add("format", "JSON")
-                        .add("application_key", OK_APP_KEY)
-                        .build(),
-                    ua,
-                )
-                apiError(login)?.let { error("anonymLogin: $it") }
-                val sessionKey = login.optString("session_key")
-                    .ifBlank { error("anonymLogin: нет session_key") }
-
-                val joined = post(
-                    endpoint,
-                    FormBody.Builder()
-                        .add("joinLink", clean)
-                        .add("isVideo", "false")
-                        .add("protocolVersion", "5")
-                        .add("capabilities", "2F7F")
-                        .add("method", "vchat.joinConversationByLink")
-                        .add("format", "JSON")
-                        .add("application_key", OK_APP_KEY)
-                        .add("session_key", sessionKey)
-                        .build(),
-                    ua,
-                )
-                apiError(joined)?.let { error("join: $it") }
-                parseVkTurn(joined.optJSONObject("turn_server"))
-                    ?: error("join: нет turn_server")
+            var result = joinOnce(context, clean, forceRefresh = false)
+            if (result.isFailure && isAuthFailure(result)) {
+                Logs.w("QwdttVk: VK token rejected, refreshing it once")
+                result = joinOnce(context, clean, forceRefresh = true)
             }
             result.onFailure { Logs.w("QwdttVk: join ${clean.take(6)}… failed: ${it.message}") }
             result
         }
+
+    private suspend fun joinOnce(
+        context: Context,
+        clean: String,
+        forceRefresh: Boolean,
+    ): Result<VkTurnCreds> = runCatching {
+        val token = VkSession.token(context, forceRefresh = forceRefresh) ?: error("нет токена VK")
+        val ua = android.webkit.WebSettings.getDefaultUserAgent(context)
+
+        val callTokenResp = post(
+            "https://api.vk.ru/method/messages.getCallToken?v=$API_VERSION",
+            FormBody.Builder().add("access_token", token).build(),
+            ua,
+        )
+        apiError(callTokenResp)?.let { error("getCallToken: $it") }
+        val callResp = callTokenResp.optJSONObject("response")
+            ?: error("getCallToken: нет response")
+        val callToken = callResp.optString("token").ifBlank { error("getCallToken: нет token") }
+        val endpoint = okEndpoint(callResp.optString("api_base_url"))
+
+        val sessionData = JSONObject()
+            .put("version", 3)
+            .put("device_id", deviceId(context, clean))
+            .put("client_version", 1.1)
+            .put("client_type", "SDK_JS")
+            .put("auth_token", callToken)
+            .toString()
+        val login = post(
+            endpoint,
+            FormBody.Builder()
+                .add("session_data", sessionData)
+                .add("method", "auth.anonymLogin")
+                .add("format", "JSON")
+                .add("application_key", OK_APP_KEY)
+                .build(),
+            ua,
+        )
+        apiError(login)?.let { error("anonymLogin: $it") }
+        val sessionKey = login.optString("session_key")
+            .ifBlank { error("anonymLogin: нет session_key") }
+
+        val joined = post(
+            endpoint,
+            FormBody.Builder()
+                .add("joinLink", clean)
+                .add("isVideo", "false")
+                .add("protocolVersion", "5")
+                .add("capabilities", "2F7F")
+                .add("method", "vchat.joinConversationByLink")
+                .add("format", "JSON")
+                .add("application_key", OK_APP_KEY)
+                .add("session_key", sessionKey)
+                .build(),
+            ua,
+        )
+        apiError(joined)?.let { error("join: $it") }
+        parseVkTurn(joined.optJSONObject("turn_server"))
+            ?: error("join: нет turn_server")
+    }
+
+    private fun isAuthFailure(result: Result<VkTurnCreds>): Boolean {
+        val message = result.exceptionOrNull()?.message.orEmpty()
+        return message.contains("User authorization failed", ignoreCase = true) ||
+            message.contains("getCallToken: 5 ", ignoreCase = true)
+    }
 
     private fun deviceId(context: Context, hash: String): String {
         val androidId = android.provider.Settings.Secure.getString(

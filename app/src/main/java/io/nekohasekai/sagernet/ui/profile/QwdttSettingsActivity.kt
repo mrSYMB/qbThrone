@@ -94,6 +94,9 @@ class QwdttSettingsActivity : BindingSettingsActivity<Qwdtt>() {
 
     private fun refreshVk() {
         val signedIn = VkSession.hasSession(this)
+        if (signedIn) {
+            VkSession.persistCookies(this)
+        }
         vkStatus?.summary = if (signedIn) {
             "Signed in. VK cookies stay on this device."
         } else {
