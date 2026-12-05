@@ -1,3 +1,8 @@
+#### 2.1.2-qb.5
+
+* New qbThrone icon: dot-matrix `qb` with an adaptive foreground, background and monochrome layer for themed icons
+* New `qb` icon for the status bar, notifications and the Quick Settings tile
+
 #### 2.1.1
 
 * Add Use network gateway to SOCKS profiles **1**

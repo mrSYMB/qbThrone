@@ -254,7 +254,7 @@ class NativeInterface : PlatformInterface {
             )
         }
         val builder = NotificationCompat.Builder(app, channel)
-            .setSmallIcon(R.drawable.ic_throne_tile)
+            .setSmallIcon(R.drawable.ic_qb_tile)
             .setContentTitle(notification.title)
             .setContentText(listOf(notification.subtitle, notification.body).filter { it.isNotBlank() }.joinToString("\n"))
             .setAutoCancel(true)
