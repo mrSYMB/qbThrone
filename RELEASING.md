@@ -9,12 +9,12 @@ from the development machine.
 
 ```properties
 PACKAGE_NAME=com.throne.unified
-VERSION_NAME=2.1.2-qb.1
+VERSION_NAME=2.1.2-qb.4
 VERSION_CODE=116
 ```
 
 - `VERSION_NAME` must sort as semver newer than the previous release. The first
-  fork release is `2.1.2-qb.1`; follow-ups can be `2.1.2-qb.2`, `2.1.3-qb.1`, etc.
+  fork release is `2.1.2-qb.4`; follow-ups can be `2.1.2-qb.5`, `2.1.3-qb.1`, etc.
   Avoid `2.1.1-qb.*` while users still have `2.1.1`, because semver treats
   `2.1.1-qb.1` as older than `2.1.1`.
 - `VERSION_CODE` must increase for every published APK. `versionCode` is
@@ -48,9 +48,9 @@ The repository is private during development, so releases and the in-app
 updater cannot be used yet. When the repository is public:
 
 1. Verify that the current commit is the intended release commit.
-2. Create a tag matching the version, for example `v2.1.2-qb.1`.
+2. Create a tag matching the version, for example `v2.1.2-qb.4`.
 3. Open GitHub → Releases → **Draft a new release**.
-4. Choose the tag, title it `v2.1.2-qb.1`, and attach everything from `dist/`:
+4. Choose the tag, title it `v2.1.2-qb.4`, and attach everything from `dist/`:
    - `qbThrone...apk` files;
    - `SHA256SUMS`;
    - `qbthrone-update.json`.
