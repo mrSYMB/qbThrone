@@ -91,17 +91,19 @@
 ```powershell
 Set-Location C:\Users\Vladislav\Desktop\Servers\throne-unified
 .\gradlew.bat :app:assembleDebug --no-daemon --console=plain
-.\gradlew.bat :app:assembleOssRelease --no-daemon --console=plain
+.\buildScript\local_release.ps1 stable
 ```
 
 - Package id: `com.throne.unified` (debug — `com.throne.unified.debug`).
+- Отображаемое имя: `qbThrone`; версия форка — `2.1.2-qb.1`.
+- GitHub Actions **не используются**: release собирается локально и вручную
+  загружается в GitHub Releases. Подробности — `RELEASING.md`.
 - Release подписывается постоянным ключом из `keystore/throne-unified-release.jks`;
   пароли лежат в локальном `keystore.properties` и не должны попадать в архив/репозиторий.
-- Release APK: `app/build/outputs/apk/oss/release/Throne-2.1.1-arm64-v8a.apk`
-  (или `...-x86_64.apk` для эмулятора).
-- Debug APK: `app/build/outputs/apk/oss/debug/Throne-2.1.1-arm64-v8a-debug.apk`.
-- Готовые файлы для раздачи: `Desktop\Servers\Throne-Unified-arm64-v8a-release.apk`,
-  `Throne-Unified-x86_64-release.apk`.
+- Release APK: `app/build/outputs/apk/oss/release/qbThrone-2.1.2-qb.1-arm64-v8a.apk`
+  (или `...-x86_64.apk` для эмулятора). Публикуются только arm64-v8a и x86_64.
+- `buildScript/local_release.ps1` складывает APK, `SHA256SUMS` и
+  `qbthrone-update.json` в `dist/`.
 
 ## Проверено на эмуляторе
 
