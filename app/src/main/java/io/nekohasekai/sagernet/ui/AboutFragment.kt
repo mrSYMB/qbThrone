@@ -68,7 +68,6 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
 
     companion object {
         private const val LICENSE_COLLAPSED_MAX_LINES = 8
-        private const val TELEGRAM = "https://t.me/ThroneProj"
     }
 
     class AboutContent : MaterialAboutFragment() {
@@ -122,53 +121,33 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
                                 .text(R.string.github)
                                 .setOnClickAction {
                                     requireContext().launchCustomTab(
-                                        "https://github.com/throneproj/ThroneForAndroid"
-
+                                        "https://github.com/mrSYMB/qbThrone"
                                     )
                                 }
                                 .build())
                         .addItem(
                             MaterialAboutActionItem.Builder()
                                 .icon(R.drawable.baseline_send_24)
-                                .text("Telegram")
-                                .setOnClickAction(::openTelegram)
-                                .build())
-                        .addItem(
-                            MaterialAboutActionItem.Builder()
-                                .icon(R.drawable.baseline_public_24)
-                                .text(R.string.project_website)
+                                .text("GitHub Issues")
                                 .setOnClickAction {
                                     requireContext().launchCustomTab(
-                                        "https://throneproj.github.io"
+                                        "https://github.com/mrSYMB/qbThrone/issues"
                                     )
                                 }
                                 .build())
                         .addItem(
                             MaterialAboutActionItem.Builder()
                                 .icon(R.drawable.ic_baseline_favorite_24)
-                                .text(R.string.support_throne)
+                                .text("Based on Throne")
                                 .setOnClickAction {
-                                    // dialog_about.cpp:72-75
                                     requireContext().launchCustomTab(
-                                        "https://github.com/throneproj/Throne/blob/dev/.github/donate/Donate.md"
+                                        "https://github.com/throneproj/ThroneForAndroid"
                                     )
                                 }
                                 .build())
                         .build())
                 .build()
 
-        }
-
-        // The Telegram app takes t.me links when installed.
-        private fun openTelegram() {
-            val context = requireContext()
-            try {
-                context.startActivity(
-                    Intent(Intent.ACTION_VIEW, Uri.parse(TELEGRAM)).addCategory(Intent.CATEGORY_BROWSABLE)
-                )
-            } catch (_: ActivityNotFoundException) {
-                context.launchCustomTab(TELEGRAM)
-            }
         }
 
         /** A commit hash is shortened to 8 characters, a branch or tag name stays as it is. */

@@ -1,4 +1,6 @@
 
 ---
 
-Join [Throne's Telegram channel](https://t.me/ThroneProj) for announcements and community support. If Throne is useful to you, consider [supporting its development](https://github.com/throneproj/Throne/blob/dev/.github/donate/Donate.md).
+qbThrone is an unofficial Throne fork. Report issues and ask questions in
+[GitHub Issues](https://github.com/mrSYMB/qbThrone/issues). The original Throne
+project is at [throneproj/ThroneForAndroid](https://github.com/throneproj/ThroneForAndroid).
