@@ -4,11 +4,30 @@
 
 **Unofficial Throne fork with native ByeDPI and qWDTT profiles**
 
+[![Release](https://img.shields.io/github/v/release/mrSYMB/qbThrone?style=flat-square&label=release&color=2F80ED)](https://github.com/mrSYMB/qbThrone/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/mrSYMB/qbThrone/total?style=flat-square&logo=github&label=downloads)](https://github.com/mrSYMB/qbThrone/releases)
+[![Stars](https://img.shields.io/github/stars/mrSYMB/qbThrone?style=flat-square&logo=github&label=stars)](https://github.com/mrSYMB/qbThrone/stargazers)
+[![License](https://img.shields.io/github/license/mrSYMB/qbThrone?style=flat-square&color=6E7781)](LICENSE)
+[![Android](https://img.shields.io/badge/Android-7.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](#requirements)
+
+[English](README.md) · [Русский](README.ru.md)
+
 </div>
 
 > qbThrone is not affiliated with the Throne project. Throne is free software under
 > GPL-3.0; this fork keeps the same license. All credit for the original client,
 > core, routing and subscription engine belongs to the Throne/SagerNet authors.
+
+<p align="center">
+  <img width="230" src=".github/images/qbthrone-main.png" alt="qbThrone main screen">
+  <img width="230" src=".github/images/qbthrone-byedpi.png" alt="ByeDPI profile settings">
+</p>
+<p align="center">
+  <img width="230" src=".github/images/qbthrone-qwdtt.png" alt="qWDTT profile settings">
+  <img width="230" src=".github/images/qbthrone-test.png" alt="ByeDPI strategy test">
+</p>
+
+<p align="center"><sub>Screenshots from the Android emulator; profile names and addresses are examples.</sub></p>
 
 qbThrone keeps Throne's core, VPN, routing profiles and subscription support, and
 adds two first-class profile types that are configured entirely inside the normal
@@ -147,7 +166,7 @@ Build a debug APK:
 Build a release and prepare assets (Windows):
 
 ```powershell
-.\\buildScript\\local_release.ps1 stable
+.\buildScript\local_release.ps1 stable
 ```
 
 The script runs `:app:assembleOssRelease`, then
