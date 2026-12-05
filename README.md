@@ -15,8 +15,7 @@
 </div>
 
 > qbThrone is not affiliated with the Throne project. Throne is free software under
-> GPL-3.0; this fork keeps the same license. All credit for the original client,
-> core, routing and subscription engine belongs to the Throne/SagerNet authors.
+> GPL-3.0; this fork keeps the same license and credits the original authors.
 
 <p align="center">
   <img width="230" src=".github/images/qbthrone-main.png" alt="qbThrone main screen">
@@ -29,160 +28,85 @@
 
 <p align="center"><sub>Screenshots from the Android emulator; profile names and addresses are examples.</sub></p>
 
-qbThrone keeps Throne's core, VPN, routing profiles and subscription support, and
-adds two first-class profile types that are configured entirely inside the normal
-profile editor (the pencil on a profile card):
+qbThrone keeps Throne's core, VPN, routing and subscription support. It adds two
+first-class profile types, configured inside the normal profile editor:
 
-- **ByeDPI** — native `ciadpi` carrier, a local SOCKS endpoint, every desync
-  option, command-line strategies and the 60-strategy tester.
-- **qWDTT** — native qWDTT client, VK account/call handling, TURN credentials and
-  the tunnel settings, all in the profile.
+- **ByeDPI** — native `ciadpi` carrier, local SOCKS, every desync option,
+  command-line strategies and the 60-strategy tester.
+- **qWDTT** — native qWDTT client, VK account and call handling, TURN credentials
+  and tunnel settings.
 
-There are no plugin APKs and no second VpnService. Both carriers run as local
-SOCKS services that Throne's single VPN consumes.
+No plugin APKs, no second VpnService: both carriers are local SOCKS services used
+by Throne's single VPN.
 
 ## Requirements
 
 - Android 7.0 (API 24) or newer.
-- `arm64-v8a` for phones and `x86_64` for emulators. `armeabi-v7a` is not
-  published because the bundled native carriers are not built for 32-bit.
-- Package id: `com.throne.unified` (debug builds use `.debug`).
+- `arm64-v8a` for phones, `x86_64` for emulators. `armeabi-v7a` is not published.
+- Package id: `com.throne.unified`.
 
 ## Installation
 
 Download the APK and `SHA256SUMS` from
 [GitHub Releases](https://github.com/mrSYMB/qbThrone/releases). The APK is signed
-with a stable release key, so newer qbThrone versions install over older ones
-without uninstalling or losing profiles.
+with a stable key, so newer versions install over older ones and keep profiles.
 
-Sideloaded APKs may trigger a Google Play Protect scan prompt. qbThrone cannot
-disable it; use "Install anyway" or install through ADB/your preferred installer.
-There is no Play Store build.
+A Google Play Protect scan prompt may appear for sideloaded APKs; use "Install
+anyway" or ADB. There is no Play Store build.
 
 ## ByeDPI profile
 
-Create **Add profile → ByeDPI**, then open the pencil:
+**Add profile → ByeDPI**, then open the pencil:
 
 - local SOCKS port;
 - strategy mode: UI settings or command line;
-- full UI editor: max connections, buffer, TTL, HTTP/HTTPS/UDP desync, method,
-  split, fake TTL/SNI/offset, OOB byte, mixed case, TLS record split, hosts,
-  TCP Fast Open, UDP fake, SACK;
-- **Test strategies**: runs the bundled 60 strategies against selected domain
-  lists, shows per-domain details, and applies the chosen strategy directly to
-  the profile (`mode=cmd`, `args`).
+- full UI editor: connections, buffer, TTL, HTTP/HTTPS/UDP desync, method, split,
+  fake TTL/SNI/offset, OOB, mixed case, TLS record split, hosts, TFO, UDP fake,
+  SACK;
+- **Test strategies**: 60 strategies with per-domain results; Apply writes the
+  chosen strategy directly into the profile.
 
-The test screen also contains Test settings (delay, requests, concurrency,
-timeout, fake SNI, domain lists, custom strategy list) and Domain lists
-(select, add, refresh, reset).
+Test settings and Domain lists are available from the tester.
 
 ## qWDTT profile
 
-Create **Add profile → qWDTT** and open the pencil:
+**Add profile → qWDTT**, then open the pencil:
 
-- **Server**: address, port and the qWDTT server password (not the VK password).
-- **VK account**: status, Sign in to VK (WebView), Sign out.
-- **VK calls**: call hashes/links, Create VK call (creates, copies and adds the
-  hash to the profile), Test call join, TURN credential status.
-- **Tunnel**: workers per link/hash, account or anonymous auth, obfuscation,
-  TURN transport, custom TURN server, DNS for VK, DNS fallback, optional
-  RTP-obfs AEAD instead of DTLS.
-- **Ports**: internal qWDTT port and local SOCKS5 port.
+- **Server**: address, port, qWDTT server password (not the VK password).
+- **VK account**: status, Sign in to VK, Sign out.
+- **VK calls**: hashes/links, Create VK call, Test call join, TURN status.
+- **Tunnel**: workers, auth mode, obfuscation, TURN transport, custom TURN, DNS
+  and fallback, optional RTP-obfs AEAD.
+- **Ports**: internal and local SOCKS5 ports.
 
-VK credentials are requested automatically when the profile connects. The VK
-session is shared by all qWDTT profiles, while call links and tunnel settings are
-per profile.
+TURN credentials are requested when the profile connects. The VK session is
+shared; call links and tunnel settings are per profile.
 
 ### qWDTT links
-
-The original qWDTT link formats are supported:
 
 ```
 qwdtt://config?name=My%20Server&peer=203.0.113.10:56000&hashes=HASH&workers=8&port=9000&pass=SERVER_PASSWORD
 ```
 
-Legacy WDTT:
-
 ```
 wdtt://203.0.113.10:56000:56001:9000:SERVER_PASSWORD:VK_HASH
 ```
 
-`qwdtt:config?...` is accepted as an alias. Links can be pasted through
-**Add profile → Import from clipboard**, opened as an external VIEW intent, or
-scanned as a QR code. Raw JSON/Base64 configs and `.qwdtt` files are not
-supported.
-
-## How traffic flows
-
-```
-Throne VpnService → sing-box → 127.0.0.1:<local SOCKS>
-  → libciadpi.so (ByeDPI) or libclient.so (qWDTT) → remote side
-```
-
-For qWDTT the remote side is a VK TURN relay leading to the qWDTT server; for
-ByeDPI it is the normal network path with the selected desync strategy.
+`qwdtt:config?...` is accepted as an alias. Paste links through **Add profile →
+Import from clipboard**, open them as a VIEW intent, or scan a QR code. Raw
+JSON/Base64 and `.qwdtt` files are not supported.
 
 ## Updates
 
-The in-app updater checks releases in this repository and installs a newer APK
-when one is published. Releases are built and published manually; GitHub Actions
-are intentionally not used.
+Install new qbThrone builds from **About → Check for updates**; profiles are kept.
+ByeDPI strategy and site lists can be refreshed from Test settings. Data-only
+updates and profile badges are planned and will not require a new APK.
 
-While the repository is private the updater cannot reach GitHub. Once the first
-release is public, updates work from **About → Check for updates**.
+## Development
 
-ByeDPI strategy/site lists can already be refreshed from the test settings.
-Versioned carrier-data updates and profile update badges are planned; they will
-not require a new APK.
-
-## Building
-
-Requirements:
-
-- JDK 17;
-- Android SDK with build-tools 35.0.1 and platform 36;
-- Android NDK r28b;
-- Go 1.27.x (for ThroneCore);
-- Python 3 for release assets.
-
-`local.properties`:
-
-```properties
-sdk.dir=C:\\AndroidSdkTv
-```
-
-ThroneCore and the sing-box schema are generated from
-`throneproj/Throne` at the `THRONE_CORE_REF` pinned in `nb4a.properties`.
-The exact steps are in `.github/actions/throne-core/action.yml`; the resulting
-`app/libs/ThroneCore.aar` and `app/src/main/assets/schema/sing-box.json` are
-git-ignored.
-
-Build a debug APK:
-
-```bash
-./gradlew :app:assembleDebug
-```
-
-Build a release and prepare assets (Windows):
-
-```powershell
-.\buildScript\local_release.ps1 stable
-```
-
-The script runs `:app:assembleOssRelease`, then
-`buildScript/release_assets.py`, which writes the APKs, `SHA256SUMS` and
-`qbthrone-update.json` to `dist/`. See [RELEASING.md](RELEASING.md) for the
-manual GitHub release steps and version rules.
-
-## Native components
-
-- ByeDPI engine: [romanvht/ByeByeDPI](https://github.com/romanvht/ByeByeDPI)
-  1.8.2, commit `e006142` (`libciadpi.so`).
-- qWDTT client: qWDTT 1.4.6 (`libclient.so`) from the qWDTT /
-  [proxy-turn-vk-android](https://github.com/SpaceNeuroX/proxy-turn-vk-android)
-  project.
-- Throne core: [throneproj/Throne](https://github.com/throneproj/Throne) at the
-  pinned ref, unchanged.
+Build and release instructions: [RELEASING.md](RELEASING.md) and
+[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). Source code is available in this
+repository under GPL-3.0.
 
 ## Credits
 
@@ -190,8 +114,8 @@ manual GitHub release steps and version rules.
   [Throne for Android](https://github.com/throneproj/ThroneForAndroid)
 - [SagerNet/sing-box](https://github.com/SagerNet/sing-box)
 - [XTLS/Xray-core](https://github.com/xtls/xray-core)
-- [romanvht/ByeByeDPI](https://github.com/romanvht/ByeByeDPI)
-- qWDTT / `proxy-turn-vk-android` authors
+- [romanvht/ByeByeDPI](https://github.com/romanvht/ByeByeDPI) 1.8.2
+- qWDTT 1.4.6 / [proxy-turn-vk-android](https://github.com/SpaceNeuroX/proxy-turn-vk-android)
 
 ## License
 
