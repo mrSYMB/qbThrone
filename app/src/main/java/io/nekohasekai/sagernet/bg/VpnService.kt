@@ -187,6 +187,15 @@ class VpnService : BaseVpnService(),
                 }
             }
         }
+        // Native carriers (qWDTT, ByeDPI) open their own sockets inside this
+        // app. They cannot use VpnService.protect, so keep our UID outside the
+        // tun; the sing-box core protects its own sockets.
+        if (!keepSelf && !options.getIncludePackage().hasNext()) {
+            try {
+                builder.addDisallowedApplication(packageName)
+            } catch (_: PackageManager.NameNotFoundException) {
+            }
+        }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && options.isHTTPProxyEnabled()) {
             builder.setHttpProxy(

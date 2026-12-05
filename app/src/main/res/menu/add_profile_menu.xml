@@ -32,6 +32,12 @@
                             android:id="@+id/action_new_socks"
                             android:title="@string/action_socks" />
                         <item
+                            android:id="@+id/action_new_byedpi"
+                            android:title="@string/action_byedpi" />
+                        <item
+                            android:id="@+id/action_new_qwdtt"
+                            android:title="@string/action_qwdtt" />
+                        <item
                             android:id="@+id/action_new_http"
                             android:title="@string/action_http" />
                         <item

@@ -9,6 +9,8 @@ import io.nekohasekai.sagernet.outbound.OutboundFactory
 fun settingsActivityFor(type: String): Class<out ProfileSettingsActivity<*>> =
     when (OutboundFactory.canonicalType(type)) {
         "socks" -> SocksSettingsActivity::class.java
+        "byedpi" -> ByeDpiSettingsActivity::class.java
+        "qwdtt" -> QwdttSettingsActivity::class.java
         "http" -> HttpSettingsActivity::class.java
         "shadowsocks" -> ShadowsocksSettingsActivity::class.java
         "vmess" -> VMessSettingsActivity::class.java

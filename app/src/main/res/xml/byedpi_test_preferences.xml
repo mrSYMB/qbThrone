@@ -1,0 +1,54 @@
+<PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <EditTextPreference
+        app:key="test_delay"
+        app:title="Delay between checks, sec"
+        app:summary="1 - increase the value to improve stability"
+        app:defaultValue="1"
+        app:useSimpleSummaryProvider="true" />
+
+    <EditTextPreference
+        app:key="test_requests"
+        app:title="Requests per domain"
+        app:summary="1 - more requests improve accuracy but reduce stability"
+        app:defaultValue="1"
+        app:useSimpleSummaryProvider="true" />
+
+    <EditTextPreference
+        app:key="test_concurrency"
+        app:title="Max parallel requests"
+        app:summary="10 - higher values speed up the test but reduce stability"
+        app:defaultValue="10"
+        app:useSimpleSummaryProvider="true" />
+
+    <EditTextPreference
+        app:key="test_timeout"
+        app:title="Domain response timeout, sec"
+        app:summary="5 - higher values slow the test but improve stability"
+        app:defaultValue="5"
+        app:useSimpleSummaryProvider="true" />
+
+    <EditTextPreference
+        app:key="test_sni"
+        app:title="Fake packet SNI"
+        app:summary="Substituted into {sni} in strategy commands"
+        app:defaultValue="google.com"
+        app:useSimpleSummaryProvider="true" />
+
+    <Preference
+        app:key="site_lists"
+        app:title="Domain lists"
+        app:summary="GoogleVideo, YouTube" />
+
+    <SwitchPreferenceCompat
+        app:key="test_use_custom"
+        app:title="Use custom strategy list"
+        app:defaultValue="false" />
+
+    <EditTextPreference
+        app:key="test_custom_commands"
+        app:title="Strategy list"
+        app:enabled="false"
+        app:summary="One ciadpi command per line; {sni} is replaced automatically" />
+
+</PreferenceScreen>

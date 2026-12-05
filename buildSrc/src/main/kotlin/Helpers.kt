@@ -117,6 +117,25 @@ fun Project.setupCommon() {
 fun Project.setupAppCommon() {
     setupCommon()
 
+    val localProps = rootProject.file("keystore.properties")
+    if (localProps.isFile) {
+        val props = Properties().apply { localProps.inputStream().use { load(it) } }
+        val storeFile = rootProject.file(props.getProperty("storeFile"))
+        if (!storeFile.isFile) {
+            throw GradleException("keystore.properties points to a missing keystore: ${storeFile.path}")
+        }
+        android.apply {
+            val release = signingConfigs.create("release").apply {
+                this.storeFile = storeFile
+                storePassword = props.getProperty("storePassword")
+                keyAlias = props.getProperty("keyAlias")
+                keyPassword = props.getProperty("keyPassword") ?: storePassword
+            }
+            buildTypes.getByName("release").signingConfig = release
+        }
+        return
+    }
+
     val keystoreB64 = System.getenv("SIGNING_KEYSTORE_B64")?.trim()
     if (keystoreB64.isNullOrEmpty()) return
     fun requireEnv(name: String) = System.getenv(name)?.takeIf { it.isNotEmpty() }

@@ -1,10 +1,12 @@
 package io.nekohasekai.sagernet.bg.proto
 
+import android.content.Context
 import io.nekohasekai.sagernet.bg.BaseService
 import io.nekohasekai.sagernet.bg.ServiceNotification
 import io.nekohasekai.sagernet.bg.VpnAuthRuntime
 import io.nekohasekai.sagernet.bg.XrayGeoAssets
 import io.nekohasekai.sagernet.bg.autoselector.AutoSelectorRuntime
+import io.nekohasekai.sagernet.bg.carrier.CarrierRuntime
 import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.database.SagerDatabase
 import io.nekohasekai.sagernet.ktx.Logs
@@ -62,7 +64,15 @@ class ProxyInstance(profile: ProxyEntity, var service: BaseService.Interface? = 
     }
 
     override fun launch() {
-        super.launch() // start box
+        val carrierContext = service as? Context
+            ?: error("carrier runtime needs a service context")
+        CarrierRuntime.start(profile, carrierContext)
+        try {
+            super.launch() // start box
+        } catch (error: Throwable) {
+            CarrierRuntime.stop()
+            throw error
+        }
         AutoSelectorRuntime.onStarted(this)
         VpnAuthRuntime.onStarted(this)
         // Set before launch returns, on the thread close runs on: a close right after the start always finds it.
@@ -88,6 +98,15 @@ class ProxyInstance(profile: ProxyEntity, var service: BaseService.Interface? = 
         }
         try {
             super.close()
+        } catch (error: Throwable) {
+            if (closeError == null) {
+                closeError = error
+            } else if (closeError !== error) {
+                closeError?.addSuppressed(error)
+            }
+        }
+        try {
+            CarrierRuntime.stop()
         } catch (error: Throwable) {
             if (closeError == null) {
                 closeError = error

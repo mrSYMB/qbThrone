@@ -15,6 +15,8 @@ import io.nekohasekai.sagernet.ui.ScannerActivity
 import io.nekohasekai.sagernet.ui.SubscribeFlows
 import io.nekohasekai.sagernet.ui.profile.AnyTLSSettingsActivity
 import io.nekohasekai.sagernet.ui.profile.AutoSelectorSettingsActivity
+import io.nekohasekai.sagernet.ui.profile.ByeDpiSettingsActivity
+import io.nekohasekai.sagernet.ui.profile.QwdttSettingsActivity
 import io.nekohasekai.sagernet.ui.profile.ChainSettingsActivity
 import io.nekohasekai.sagernet.ui.profile.CustomSettingsActivity
 import io.nekohasekai.sagernet.ui.profile.DirectSettingsActivity
@@ -81,6 +83,8 @@ class ProfileImports(private val host: ConfigurationFragment) {
     private fun editorFor(itemId: Int): Class<*>? = when (itemId) {
         R.id.action_new_auto_selector -> AutoSelectorSettingsActivity::class.java
         R.id.action_new_socks -> SocksSettingsActivity::class.java
+        R.id.action_new_byedpi -> ByeDpiSettingsActivity::class.java
+        R.id.action_new_qwdtt -> QwdttSettingsActivity::class.java
         R.id.action_new_http -> HttpSettingsActivity::class.java
         R.id.action_new_ss -> ShadowsocksSettingsActivity::class.java
         R.id.action_new_vmess -> VMessSettingsActivity::class.java

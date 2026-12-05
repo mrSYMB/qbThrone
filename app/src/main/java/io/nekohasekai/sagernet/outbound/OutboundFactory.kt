@@ -37,7 +37,7 @@ object OutboundFactory {
     /** Every factory string of OutboundFactory.cpp:35-61 (R2 §A). */
     @JvmField
     val ALL_TYPES: List<String> = listOf(
-        "socks", "http", "shadowsocks", "chain", "autoselector", "vmess", "trojan", "vless", "xrayvless", "hysteria",
+        "socks", "byedpi", "qwdtt", "http", "shadowsocks", "chain", "autoselector", "vmess", "trojan", "vless", "xrayvless", "hysteria",
         "tuic", "trusttunnel", "anytls", "mieru", "snell", "shadowtls", "wireguard", "masque", "openvpn",
         "openconnect", "tailscale", "ssh", "custom", "extracore", "naive", "direct", "dnstt", "masterdns",
     )
@@ -60,6 +60,7 @@ object OutboundFactory {
         "anytls" to "AnyTls", "mieru" to "Mieru", "snell" to "Snell", "shadowtls" to "ShadowTls",
         "wireguard" to "WireGuard", "masque" to "Masque", "openvpn" to "OpenVpn", "openconnect" to "OpenConnect",
         "ssh" to "Ssh", "custom" to "Custom", "naive" to "Naive", "direct" to "Direct", "chain" to "Chain",
+        "byedpi" to "ByeDpi", "qwdtt" to "Qwdtt",
         "autoselector" to "AutoSelector", "dnstt" to "Dnstt", "masterdns" to "MasterDns",
     )
 
@@ -119,6 +120,8 @@ object OutboundFactory {
     @JvmField
     val PROTOCOLS: List<Protocol> = listOf(
         Protocol("socks", listOf("socks5://", "socks4://", "socks4a://", "socks://"), listOf("socks"), listOf("socks5")),
+        Protocol("byedpi", listOf("byedpi://"), emptyList(), emptyList()),
+        Protocol("qwdtt", listOf("qwdtt://", "wdtt://"), emptyList(), emptyList()),
         Protocol("http", listOf("http://", "https://"), listOf("http"), listOf("http")),
         Protocol("shadowsocks", listOf("ss://"), listOf("shadowsocks"), listOf("ss")),
         Protocol("vmess", listOf("vmess://"), listOf("vmess"), listOf("vmess")),

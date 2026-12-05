@@ -244,6 +244,9 @@
                 <data android:scheme="slipnet" />
                 <data android:scheme="masterdns" />
                 <data android:scheme="stormdns" />
+                <data android:scheme="byedpi" />
+                <data android:scheme="qwdtt" />
+                <data android:scheme="wdtt" />
                 <data android:scheme="throne" />
                 <data android:scheme="json" />
             </intent-filter>
@@ -258,6 +261,24 @@
             android:windowSoftInputMode="adjustResize" />
         <activity
             android:name="io.nekohasekai.sagernet.ui.profile.SocksSettingsActivity"
+            android:configChanges="uiMode" />
+        <activity
+            android:name="io.nekohasekai.sagernet.ui.profile.ByeDpiSettingsActivity"
+            android:configChanges="uiMode" />
+        <activity
+            android:name="io.nekohasekai.sagernet.ui.profile.QwdttSettingsActivity"
+            android:configChanges="uiMode" />
+        <activity
+            android:name="io.nekohasekai.sagernet.ui.carrier.ByeDpiTestActivity"
+            android:configChanges="uiMode" />
+        <activity
+            android:name="io.nekohasekai.sagernet.ui.carrier.ByeDpiTestSettingsActivity"
+            android:configChanges="uiMode" />
+        <activity
+            android:name="io.nekohasekai.sagernet.ui.carrier.ByeDpiSiteListsActivity"
+            android:configChanges="uiMode" />
+        <activity
+            android:name="io.nekohasekai.sagernet.bg.carrier.qwdtt.vk.VkLoginActivity"
             android:configChanges="uiMode" />
         <activity
             android:name="io.nekohasekai.sagernet.ui.profile.HttpSettingsActivity"

@@ -1,0 +1,183 @@
+<PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <EditTextPreference
+        app:icon="@drawable/ic_social_emoji_symbols"
+        app:key="name"
+        app:title="@string/profile_name"
+        app:useSimpleSummaryProvider="true" />
+
+    <PreferenceCategory app:title="Proxy">
+
+        <EditTextPreference
+            app:icon="@drawable/ic_maps_directions_boat"
+            app:key="serverPort"
+            app:title="Local SOCKS port"
+            app:useSimpleSummaryProvider="true" />
+
+        <moe.matsuri.nb4a.ui.SimpleMenuPreference
+            app:icon="@drawable/ic_baseline_compare_arrows_24"
+            app:key="mode"
+            app:title="Strategy mode"
+            app:entries="@array/byedpi_mode_entries"
+            app:entryValues="@array/byedpi_mode_values"
+            app:defaultValue="cmd"
+            app:useSimpleSummaryProvider="true" />
+
+        <EditTextPreference
+            app:icon="@drawable/ic_baseline_compare_arrows_24"
+            app:key="args"
+            app:title="Command line arguments"
+            app:summary="One ciadpi strategy, for example: -o1 -a1 -r-5+se"
+            app:useSimpleSummaryProvider="true" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:key="ui_options"
+        app:title="UI desync settings">
+
+        <EditTextPreference
+            app:key="maxConnections"
+            app:title="Max connections"
+            app:defaultValue="512"
+            app:useSimpleSummaryProvider="true" />
+
+        <EditTextPreference
+            app:key="bufferSize"
+            app:title="Buffer size"
+            app:defaultValue="16384"
+            app:useSimpleSummaryProvider="true" />
+
+        <EditTextPreference
+            app:key="defaultTtl"
+            app:title="Default TTL"
+            app:defaultValue="0"
+            app:useSimpleSummaryProvider="true" />
+
+        <SwitchPreference
+            app:key="noDomain"
+            app:title="Do not desync domains" />
+
+        <SwitchPreference
+            app:key="desyncHttp"
+            app:title="Desync HTTP"
+            app:defaultValue="true" />
+
+        <SwitchPreference
+            app:key="desyncHttps"
+            app:title="Desync HTTPS"
+            app:defaultValue="true" />
+
+        <SwitchPreference
+            app:key="desyncUdp"
+            app:title="Desync UDP"
+            app:defaultValue="true" />
+
+        <moe.matsuri.nb4a.ui.SimpleMenuPreference
+            app:key="desyncMethod"
+            app:title="Method"
+            app:entries="@array/byedpi_method_entries"
+            app:entryValues="@array/byedpi_method_values"
+            app:defaultValue="oob"
+            app:useSimpleSummaryProvider="true" />
+
+        <EditTextPreference
+            app:key="splitPosition"
+            app:title="Split position"
+            app:defaultValue="1"
+            app:useSimpleSummaryProvider="true" />
+
+        <SwitchPreference
+            app:key="splitAtHost"
+            app:title="Split at host" />
+
+        <EditTextPreference
+            app:key="fakeTtl"
+            app:title="Fake TTL"
+            app:defaultValue="8"
+            app:useSimpleSummaryProvider="true" />
+
+        <EditTextPreference
+            app:key="fakeSni"
+            app:title="Fake SNI"
+            app:defaultValue="www.iana.org"
+            app:useSimpleSummaryProvider="true" />
+
+        <EditTextPreference
+            app:key="fakeOffset"
+            app:title="Fake offset"
+            app:defaultValue="0"
+            app:useSimpleSummaryProvider="true" />
+
+        <EditTextPreference
+            app:key="oobChar"
+            app:title="OOB byte"
+            app:defaultValue="a"
+            app:useSimpleSummaryProvider="true" />
+
+        <SwitchPreference
+            app:key="hostMixedCase"
+            app:title="Mixed case host" />
+
+        <SwitchPreference
+            app:key="domainMixedCase"
+            app:title="Mixed case domain" />
+
+        <SwitchPreference
+            app:key="hostRemoveSpaces"
+            app:title="Remove spaces from host" />
+
+        <SwitchPreference
+            app:key="tlsRecordSplit"
+            app:title="TLS record split" />
+
+        <EditTextPreference
+            app:key="tlsRecordSplitPosition"
+            app:title="TLS record split position"
+            app:defaultValue="0"
+            app:useSimpleSummaryProvider="true" />
+
+        <SwitchPreference
+            app:key="tlsRecordSplitAtSni"
+            app:title="TLS record split at SNI" />
+
+        <moe.matsuri.nb4a.ui.SimpleMenuPreference
+            app:key="hostsMode"
+            app:title="Hosts mode"
+            app:entries="@array/byedpi_hosts_mode_entries"
+            app:entryValues="@array/byedpi_hosts_mode_values"
+            app:defaultValue="disable"
+            app:useSimpleSummaryProvider="true" />
+
+        <EditTextPreference
+            app:key="hosts"
+            app:title="Hosts list"
+            app:useSimpleSummaryProvider="true" />
+
+        <SwitchPreference
+            app:key="tcpFastOpen"
+            app:title="TCP Fast Open" />
+
+        <EditTextPreference
+            app:key="udpFakeCount"
+            app:title="UDP fake count"
+            app:defaultValue="1"
+            app:useSimpleSummaryProvider="true" />
+
+        <SwitchPreference
+            app:key="dropSack"
+            app:title="Drop SACK" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory app:title="Tools">
+
+        <Preference
+            app:icon="@drawable/ic_baseline_speed_24"
+            app:key="test_strategies"
+            app:summary="Test the built-in strategies and apply one to this profile"
+            app:title="Test strategies" />
+
+    </PreferenceCategory>
+
+</PreferenceScreen>

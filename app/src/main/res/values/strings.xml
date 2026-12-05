@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">Throne</string>
-    <string name="app_name_long" translatable="false">Throne for Android</string>
+    <string name="app_name" translatable="false">qbThrone</string>
+    <string name="app_name_long" translatable="false">qbThrone</string>
     <string name="app_desc">The universal proxy toolchain for Android, written in Kotlin.</string>
     <string name="project">Project</string>
     <string name="github">Source code</string>
@@ -158,6 +158,82 @@
     <string name="add_profile">Add profile</string>
     <string name="select_profile">Select profile</string>
     <string name="action_socks" translatable="false">SOCKS</string>
+    <string name="action_byedpi" translatable="false">ByeDPI</string>
+    <string name="byedpi_local_port">Local SOCKS port</string>
+    <string name="byedpi_args">ByeDPI arguments</string>
+    <string name="byedpi_args_summary">ciadpi strategy, for example: --disorder 1 --auto=torst</string>
+    <string name="byedpi_use_global">Use global ByeDPI strategy</string>
+    <string name="byedpi_use_global_summary">Strategy, port and defaults are taken from Carriers → ByeDPI</string>
+    <string name="action_qwdtt" translatable="false">qWDTT</string>
+    <string name="qwdtt_vk_hashes">VK call hashes</string>
+    <string name="qwdtt_workers">Workers</string>
+    <string name="qwdtt_vk_auth">VK auth mode</string>
+    <string name="qwdtt_vk_creds">VK credentials file</string>
+    <string name="qwdtt_obfs">Obfuscation</string>
+    <string name="qwdtt_turn_transport">TURN transport</string>
+    <string name="qwdtt_go_dns">DNS for VK</string>
+    <string name="qwdtt_internal_port">Internal WG port</string>
+    <string name="qwdtt_socks_port">Local SOCKS port</string>
+    <string name="qwdtt_no_dtls">Direct mode (no DTLS)</string>
+    <string name="qwdtt_account_per_hash">Workers per VK hash</string>
+    <string-array name="qwdtt_vk_auth_entries">
+        <item>Account</item>
+        <item>Anonymous</item>
+    </string-array>
+    <string-array name="qwdtt_vk_auth_values">
+        <item>account</item>
+        <item>anonymous</item>
+    </string-array>
+    <string-array name="qwdtt_obfs_entries">
+        <item>Audio</item>
+        <item>Video</item>
+    </string-array>
+    <string-array name="qwdtt_obfs_values">
+        <item>audio</item>
+        <item>video</item>
+    </string-array>
+    <string-array name="qwdtt_turn_transport_entries">
+        <item>TCP</item>
+        <item>UDP</item>
+    </string-array>
+    <string-array name="qwdtt_turn_transport_values">
+        <item>tcp</item>
+        <item>udp</item>
+    </string-array>
+    <string-array name="byedpi_mode_entries">
+        <item>UI settings</item>
+        <item>Command line</item>
+    </string-array>
+    <string-array name="byedpi_mode_values">
+        <item>ui</item>
+        <item>cmd</item>
+    </string-array>
+    <string-array name="byedpi_method_entries">
+        <item>None</item>
+        <item>Split</item>
+        <item>Disorder</item>
+        <item>Fake</item>
+        <item>OOB</item>
+        <item>DISOOB</item>
+    </string-array>
+    <string-array name="byedpi_method_values">
+        <item>none</item>
+        <item>split</item>
+        <item>disorder</item>
+        <item>fake</item>
+        <item>oob</item>
+        <item>disoob</item>
+    </string-array>
+    <string-array name="byedpi_hosts_mode_entries">
+        <item>Disabled</item>
+        <item>Blacklist</item>
+        <item>Whitelist</item>
+    </string-array>
+    <string-array name="byedpi_hosts_mode_values">
+        <item>disable</item>
+        <item>blacklist</item>
+        <item>whitelist</item>
+    </string-array>
     <string name="action_http" translatable="false">HTTP</string>
     <string name="action_shadowsocks" translatable="false">Shadowsocks</string>
     <string name="action_vmess" translatable="false">VMess</string>
@@ -656,6 +732,9 @@
     <string name="settings_core_sum">Logging, statistics, Clash API, security, NTP</string>
     <string name="settings_backup">Backup &amp; restore</string>
     <string name="settings_backup_sum">.thrbackup files shared with Throne desktop, local and WebDAV</string>
+    <string name="settings_carriers">Carriers</string>
+    <string name="settings_byedpi_sum">Global strategy, SOCKS port and the 60-strategy tester</string>
+    <string name="settings_qwdtt_sum">VK account, call links and TURN credentials</string>
     <string name="setting_default">Default</string>
     <string name="setting_default_value">Default (%s)</string>
     <string name="cag_connection">Connection</string>

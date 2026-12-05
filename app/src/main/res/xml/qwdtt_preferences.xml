@@ -1,0 +1,166 @@
+<PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <EditTextPreference
+        app:icon="@drawable/ic_social_emoji_symbols"
+        app:key="name"
+        app:title="@string/profile_name"
+        app:useSimpleSummaryProvider="true" />
+
+    <PreferenceCategory app:title="Server">
+
+        <EditTextPreference
+            app:icon="@drawable/ic_hardware_router"
+            app:key="server"
+            app:title="Server address"
+            app:useSimpleSummaryProvider="true" />
+
+        <EditTextPreference
+            app:icon="@drawable/ic_maps_directions_boat"
+            app:key="serverPort"
+            app:title="Server port"
+            app:useSimpleSummaryProvider="true" />
+
+        <EditTextPreference
+            app:dialogLayout="@layout/layout_password_dialog"
+            app:icon="@drawable/ic_settings_password"
+            app:key="password"
+            app:title="Server password" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory app:title="VK account">
+
+        <Preference
+            app:icon="@drawable/ic_baseline_person_24"
+            app:key="vk_status"
+            app:selectable="false"
+            app:summary="Checking…"
+            app:title="Status" />
+
+        <Preference
+            app:icon="@drawable/ic_baseline_person_24"
+            app:key="vk_login"
+            app:title="Sign in to VK" />
+
+        <Preference
+            app:icon="@drawable/ic_action_delete"
+            app:key="vk_logout"
+            app:title="Sign out and delete VK data" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory app:title="VK calls">
+
+        <EditTextPreference
+            app:icon="@drawable/ic_baseline_nfc_24"
+            app:key="vkHashes"
+            app:title="VK call hashes"
+            app:summary="Full links or hashes, one or more separated by commas"
+            app:useSimpleSummaryProvider="true" />
+
+        <Preference
+            app:icon="@drawable/ic_baseline_link_24"
+            app:key="create_call"
+            app:summary="Create a call, copy the link and add it here"
+            app:title="Create VK call" />
+
+        <Preference
+            app:icon="@drawable/ic_communication_phonelink_ring"
+            app:key="test_join"
+            app:summary="Join the first call over the VK API and show TURN servers"
+            app:title="Test call join" />
+
+        <Preference
+            app:icon="@drawable/ic_baseline_bug_report_24"
+            app:key="creds_status"
+            app:selectable="false"
+            app:title="TURN credentials" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory app:title="Tunnel">
+
+        <EditTextPreference
+            app:icon="@drawable/ic_baseline_compare_arrows_24"
+            app:key="workers"
+            app:title="Workers per link"
+            app:useSimpleSummaryProvider="true" />
+
+        <moe.matsuri.nb4a.ui.SimpleMenuPreference
+            app:icon="@drawable/ic_baseline_person_24"
+            app:key="vkAuthMode"
+            app:title="VK auth mode"
+            app:entries="@array/qwdtt_vk_auth_entries"
+            app:entryValues="@array/qwdtt_vk_auth_values"
+            app:defaultValue="account"
+            app:useSimpleSummaryProvider="true" />
+
+        <EditTextPreference
+            app:icon="@drawable/ic_baseline_compare_arrows_24"
+            app:key="accountPerHash"
+            app:title="Workers per VK hash"
+            app:useSimpleSummaryProvider="true" />
+
+        <moe.matsuri.nb4a.ui.SimpleMenuPreference
+            app:icon="@drawable/ic_baseline_compare_arrows_24"
+            app:key="obfs"
+            app:title="Obfuscation"
+            app:entries="@array/qwdtt_obfs_entries"
+            app:entryValues="@array/qwdtt_obfs_values"
+            app:defaultValue="audio"
+            app:useSimpleSummaryProvider="true" />
+
+        <moe.matsuri.nb4a.ui.SimpleMenuPreference
+            app:icon="@drawable/ic_baseline_compare_arrows_24"
+            app:key="turnTransport"
+            app:title="TURN transport"
+            app:entries="@array/qwdtt_turn_transport_entries"
+            app:entryValues="@array/qwdtt_turn_transport_values"
+            app:defaultValue="tcp"
+            app:useSimpleSummaryProvider="true" />
+
+        <EditTextPreference
+            app:icon="@drawable/ic_maps_directions_boat"
+            app:key="turnHost"
+            app:title="Custom TURN server"
+            app:summary="Optional IP or IP:port instead of the servers returned by VK"
+            app:useSimpleSummaryProvider="true" />
+
+        <EditTextPreference
+            app:icon="@drawable/ic_action_dns"
+            app:key="goDns"
+            app:title="DNS for VK"
+            app:summary="yandex, cloudflare, google, doh-*, operator, custom:IP"
+            app:useSimpleSummaryProvider="true" />
+
+        <EditTextPreference
+            app:icon="@drawable/ic_action_dns"
+            app:key="dnsFallback"
+            app:title="DNS fallback"
+            app:summary="Optional second DNS when the main one is unreachable"
+            app:useSimpleSummaryProvider="true" />
+
+        <SwitchPreference
+            app:icon="@drawable/ic_baseline_compare_arrows_24"
+            app:key="noDtls"
+            app:title="RTP obfs AEAD instead of DTLS" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory app:title="Ports">
+
+        <EditTextPreference
+            app:icon="@drawable/ic_maps_directions_boat"
+            app:key="internalPort"
+            app:title="Internal qWDTT port"
+            app:useSimpleSummaryProvider="true" />
+
+        <EditTextPreference
+            app:icon="@drawable/ic_maps_directions_boat"
+            app:key="socksPort"
+            app:title="SOCKS5 port"
+            app:useSimpleSummaryProvider="true" />
+
+    </PreferenceCategory>
+
+</PreferenceScreen>
