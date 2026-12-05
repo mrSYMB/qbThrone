@@ -93,7 +93,7 @@ class QwdttSettingsActivity : BindingSettingsActivity<Qwdtt>() {
     }
 
     private fun refreshVk() {
-        val signedIn = VkSession.hasSession()
+        val signedIn = VkSession.hasSession(this)
         vkStatus?.summary = if (signedIn) {
             "Signed in. VK cookies stay on this device."
         } else {
@@ -114,7 +114,7 @@ class QwdttSettingsActivity : BindingSettingsActivity<Qwdtt>() {
     }
 
     private fun createCall() {
-        if (!VkSession.hasSession()) {
+        if (!VkSession.hasSession(this)) {
             toast("Sign in to VK first")
             return
         }
@@ -146,7 +146,7 @@ class QwdttSettingsActivity : BindingSettingsActivity<Qwdtt>() {
     }
 
     private fun testJoin() {
-        if (!VkSession.hasSession()) {
+        if (!VkSession.hasSession(this)) {
             toast("Sign in to VK first")
             return
         }

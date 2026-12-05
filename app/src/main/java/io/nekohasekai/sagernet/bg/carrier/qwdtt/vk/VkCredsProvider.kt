@@ -42,7 +42,7 @@ object VkCredsProvider {
 
     fun credsFile(context: Context): File = File(context.filesDir, CREDS_FILE)
 
-    fun isSignedIn(): Boolean = VkSession.hasSession()
+    fun isSignedIn(context: Context): Boolean = VkSession.hasSession(context)
 
     /**
      * Uses a fresh creds file when it covers all hashes; otherwise joins the
@@ -56,9 +56,9 @@ object VkCredsProvider {
         if (hashes.isEmpty()) {
             return@withContext Result.failure(IllegalStateException("Не заданы VK-хеши звонков"))
         }
-        if (!VkSession.hasSession()) {
+        if (!VkSession.hasSession(context)) {
             return@withContext Result.failure(
-                IllegalStateException("Нет входа в VK — откройте Carriers → qWDTT"),
+                IllegalStateException("Нет входа в VK — откройте профиль qWDTT и войдите в VK"),
             )
         }
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

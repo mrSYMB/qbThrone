@@ -75,7 +75,7 @@ class VkLoginActivity : ThemedActivity(R.layout.activity_vk_login) {
             override fun onPageFinished(view: WebView?, url: String?) {
                 progress.visibility = View.GONE
                 if (finishing) return
-                if (VkSession.hasSession()) {
+                if (VkSession.hasSession(this@VkLoginActivity)) {
                     status.text = "Signed in, getting the access token…"
                     requestToken()
                 } else {
@@ -159,7 +159,7 @@ class VkLoginActivity : ThemedActivity(R.layout.activity_vk_login) {
             return true
         }
         if (item.itemId == 1) {
-            if (VkSession.hasSession()) {
+            if (VkSession.hasSession(this)) {
                 status.text = "Getting the access token…"
                 requestToken()
             } else {

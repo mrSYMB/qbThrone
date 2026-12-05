@@ -9,6 +9,7 @@ import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
+import java.io.File
 import java.util.concurrent.TimeUnit
 
 data class VkTurnCreds(
@@ -25,7 +26,9 @@ object VkSession {
     private const val KEY_TOKEN = "access_token"
     private const val KEY_TOKEN_AT = "access_token_at"
     private const val WEB_APP_ID = "6287487"
-    private const val TOKEN_TTL_MS = 25 * 60_000L
+    private const val TOKEN_TTL_MS = 6 * 60 * 60_000L
+    private const val TOKEN_FILE = "vk_access_token"
+    private val tokenLock = Any()
 
     private val client by lazy {
         OkHttpClient.Builder()
@@ -37,7 +40,19 @@ object VkSession {
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    fun hasSession(): Boolean = remixsid().isNotBlank()
+    /**
+     * A session is usable when cookies exist in the UI process or when the
+     * token file written by the UI process is still fresh. The qWDTT carrier
+     * runs in the :bg process, where WebView cookies are not reliable, so the
+     * token file is the cross-process source of truth.
+     */
+    fun hasSession(context: Context): Boolean {
+        val token = currentToken(context)
+        if (token != null && System.currentTimeMillis() - token.second < TOKEN_TTL_MS) {
+            return true
+        }
+        return remixsid().isNotBlank()
+    }
 
     fun remixsid(): String {
         val cm = CookieManager.getInstance()
@@ -80,31 +95,68 @@ object VkSession {
         cm.removeAllCookies(null)
         cm.flush()
         prefs(context).edit().clear().apply()
+        runCatching { tokenFile(context).delete() }
     }
 
     /** Cached API token, refreshed through login.vk.ru as the web client does. */
     suspend fun token(context: Context, forceRefresh: Boolean = false): String? =
         withContext(Dispatchers.IO) {
-            val prefs = prefs(context)
-            if (!forceRefresh) {
-                val cached = prefs.getString(KEY_TOKEN, null)
-                val at = prefs.getLong(KEY_TOKEN_AT, 0L)
-                if (!cached.isNullOrBlank() && System.currentTimeMillis() - at < TOKEN_TTL_MS) {
-                    return@withContext cached
-                }
+            val current = currentToken(context)
+            if (!forceRefresh && current != null &&
+                System.currentTimeMillis() - current.second < TOKEN_TTL_MS
+            ) {
+                return@withContext current.first
             }
             val fresh = runCatching { webToken(context) }
                 .onFailure { Logs.w("$TAG: web_token failed: ${it.javaClass.simpleName}") }
                 .getOrNull()
             if (fresh != null) {
-                prefs.edit()
-                    .putString(KEY_TOKEN, fresh)
-                    .putLong(KEY_TOKEN_AT, System.currentTimeMillis())
-                    .apply()
+                writeToken(context, fresh)
                 Logs.i("$TAG: web token ok")
+                return@withContext fresh
             }
-            fresh
+            if (!forceRefresh && current != null &&
+                System.currentTimeMillis() - current.second < TOKEN_TTL_MS
+            ) {
+                return@withContext current.first
+            }
+            null
         }
+
+    private fun tokenFile(context: Context) = File(context.filesDir, TOKEN_FILE)
+
+    /** Migrates the 25-minute SharedPreferences token of older builds to the cross-process file. */
+    private fun currentToken(context: Context): Pair<String, Long>? {
+        readToken(context)?.let { return it }
+        val legacy = prefs(context)
+        val token = legacy.getString(KEY_TOKEN, null)?.takeIf { it.isNotBlank() } ?: return null
+        val at = legacy.getLong(KEY_TOKEN_AT, 0L)
+        if (at <= 0L) return null
+        writeToken(context, token)
+        legacy.edit().remove(KEY_TOKEN).remove(KEY_TOKEN_AT).apply()
+        return token to at
+    }
+
+    private fun readToken(context: Context): Pair<String, Long>? = synchronized(tokenLock) {
+        val file = tokenFile(context)
+        if (!file.isFile) return@synchronized null
+        runCatching {
+            val lines = file.readText().lineSequence().map { it.trim() }.toList()
+            val token = lines.getOrNull(0).orEmpty()
+            val at = lines.getOrNull(1)?.toLongOrNull() ?: 0L
+            if (token.isBlank() || at <= 0L) null else token to at
+        }.getOrNull()
+    }
+
+    private fun writeToken(context: Context, token: String) = synchronized(tokenLock) {
+        val file = tokenFile(context)
+        val temp = File(file.parentFile, "$TOKEN_FILE.tmp")
+        temp.writeText("$token\n${System.currentTimeMillis()}\n")
+        if (!temp.renameTo(file)) {
+            file.delete()
+            temp.renameTo(file)
+        }
+    }
 
     private fun webToken(context: Context): String? {
         val ua = android.webkit.WebSettings.getDefaultUserAgent(context)
