@@ -132,14 +132,15 @@ Set-Location C:\Users\Vladislav\Desktop\Servers\throne-unified
   Test call join проверяет вход и показывает TURN-серверы.
 - qWDTT-профиль без VK-сессии/хешей даёт понятную ошибку при Connect;
   глобального экрана Carriers больше нет.
+- **qWDTT end-to-end проверен на реальном Pixel 5** (qb.3): после входа в VK
+  профиль FI подключился, трафик пошёл, выход Finland, HTTP 286 ms.
+  Сработали web_token → getCallToken → anonymLogin → join → TURN → libclient.
 
 ## Ограничения
 
-- Полный qWDTT end-to-end не проверен: нужен реальный вход в VK и звонок.
-  API-путь (web_token → getCallToken → anonymLogin → join) портирован из qWDTT
-  1.4.6 и готов к проверке на аккаунте.
-- In-app updater пока смотрит на официальный репозиторий Throne и не предлагает
-  обновления из-за другого package id; нужен свой GitHub-репозиторий релизов.
+- In-app updater настроен на `mrSYMB/qbThrone`, но репозиторий пока private:
+  GitHub API/raw недоступны, поэтому проверка обновлений заработает после
+  открытия репозитория и загрузки первого Release.
 - `PortLease` не выделяет порты автоматически: при двух carriers с одинаковым
   портом выводится ошибка с именами профилей.
 - Тестер стратегий на эмуляторе показывает низкий процент успеха; это ожидаемо
