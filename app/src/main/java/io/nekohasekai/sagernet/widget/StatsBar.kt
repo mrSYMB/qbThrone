@@ -28,7 +28,9 @@ import com.google.android.material.shape.MaterialShapeDrawable
 import com.google.android.material.shape.ShapeAppearancePathProvider
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.bg.BaseService
+import io.nekohasekai.sagernet.bg.carrier.CarrierPlan
 import io.nekohasekai.sagernet.database.DataStore
+import io.nekohasekai.sagernet.database.ProfileManager
 import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.ktx.*
 import io.nekohasekai.sagernet.ui.MainActivity
@@ -413,21 +415,24 @@ class StatsBar @JvmOverloads constructor(
         isEnabled = false
         setStatus(app.getText(R.string.connection_test_testing))
         runOnDefaultDispatcher {
+            val carrierProfile = runCatching { ProfileManager.getProfile(DataStore.currentProfile) }.getOrNull()
+            val viaCarrier = carrierProfile?.let { CarrierPlan.directCarrier(it) } != null
             try {
                 val elapsed = activity.urlTest()
                 onMainDispatcher {
                     isEnabled = true
                     setStatus(
-                        when (elapsed) {
-                            ProxyEntity.LATENCY_CONNECT_ONLY -> app.getText(R.string.test_connect_ok)
-                            ProxyEntity.LATENCY_INCONCLUSIVE -> app.getText(R.string.test_unknown)
-                            else -> app.getString(
-                                if (DataStore.testUrl.startsWith("https://")) {
-                                    R.string.connection_test_available
-                                } else {
-                                    R.string.connection_test_available_http
-                                }, elapsed
-                            )
+                        when {
+                            elapsed == ProxyEntity.LATENCY_CONNECT_ONLY ->
+                                app.getText(R.string.test_connect_ok)
+                            elapsed == ProxyEntity.LATENCY_INCONCLUSIVE ->
+                                app.getText(R.string.test_unknown)
+                            viaCarrier ->
+                                app.getString(R.string.connection_test_available_carrier, elapsed)
+                            DataStore.testUrl.startsWith("https://") ->
+                                app.getString(R.string.connection_test_available, elapsed)
+                            else ->
+                                app.getString(R.string.connection_test_available_http, elapsed)
                         }
                     )
                 }

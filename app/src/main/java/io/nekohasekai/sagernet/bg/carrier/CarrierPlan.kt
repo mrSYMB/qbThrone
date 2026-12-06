@@ -30,6 +30,15 @@ data class CarrierSpec(
  */
 object CarrierPlan {
 
+    /**
+     * The carrier profile itself, when it is not a chain. Its loopback SOCKS is the running exit,
+     * so it is the endpoint a latency probe can dial directly.
+     */
+    fun directCarrier(profile: ProxyEntity): CarrierSpec? = when (val outbound = profile.outbound) {
+        is ByeDpi, is Qwdtt -> CarrierSpec(profile.id, profile.name.orEmpty(), outbound)
+        else -> null
+    }
+
     fun collect(profile: ProxyEntity): List<CarrierSpec> {
         val specs = LinkedHashMap<Long, CarrierSpec>()
         val seen = HashSet<Long>()

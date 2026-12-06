@@ -16,6 +16,8 @@ import io.nekohasekai.sagernet.aidl.ISagerNetServiceCallback
 import io.nekohasekai.sagernet.aidl.LiveStatsBatch
 import io.nekohasekai.sagernet.appwidget.Widgets
 import io.nekohasekai.sagernet.bg.autoselector.AutoSelectorRuntime
+import io.nekohasekai.sagernet.bg.carrier.CarrierPlan
+import io.nekohasekai.sagernet.bg.carrier.CarrierProbe
 import io.nekohasekai.sagernet.bg.proto.DeferredRuleSets
 import io.nekohasekai.sagernet.bg.proto.LocalDnsFailedException
 import io.nekohasekai.sagernet.bg.proto.ProxyInstance
@@ -244,6 +246,10 @@ class BaseService {
         override fun urlTest(): Int {
             val proxy = data?.proxy?.takeIf { it.isInitialized() } ?: error("core not started")
             try {
+                val carrier = CarrierPlan.directCarrier(proxy.profile)
+                if (carrier != null) {
+                    return CarrierProbe.latency(carrier, DataStore.testUrl, DataStore.urlTestTimeoutMs)
+                }
                 return runBlocking {
                     urlTestCurrent(
                         proxy.box, proxy.core, DataStore.testUrl, DataStore.urlTestTimeoutMs,
