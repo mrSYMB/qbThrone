@@ -76,7 +76,7 @@ object CarrierRuntime {
     }
 
     private fun startQwdtt(spec: CarrierSpec, qwdtt: Qwdtt, context: Context) {
-        val accountMode = !qwdtt.vkAuthMode.equals("anonymous", ignoreCase = true)
+        val accountMode = qwdtt.vkAuthMode.equals("account", ignoreCase = true)
         var credsFile = qwdtt.vkCredsFile
         var hashes = qwdtt.vkHashes
 

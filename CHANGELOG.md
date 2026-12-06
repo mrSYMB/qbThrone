@@ -3,6 +3,14 @@
 * New qbThrone icon: dot-matrix `qb` with an adaptive foreground, background and monochrome layer for themed icons
 * New `qb` icon for the status bar, notifications and the Quick Settings tile
 
+#### 2.1.2-qb.6
+
+* qWDTT 1.5.0: native client rebuilt from the project's Go sources at tag v1.5.0
+* qWDTT: VK Teams mode needs no VK login and no call link; new profiles use it by default
+* qWDTT: account mode still works; the VK session file is refreshed when the app opens
+* Update checks every 6 hours and on app start
+* Bundled carrier licenses and a SHA-256 lock that every build verifies
+
 #### 2.1.1
 
 * Add Use network gateway to SOCKS profiles **1**

@@ -1,5 +1,7 @@
 @file:Suppress("UnstableApiUsage")
 
+import java.security.MessageDigest
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
@@ -13,6 +15,40 @@ val generatedLicenseAssets = layout.buildDirectory.dir("generated/assets/rootLic
 val generateRootLicenseAsset by tasks.registering(Copy::class) {
     from(rootProject.layout.projectDirectory.file("LICENSE"))
     into(generatedLicenseAssets)
+}
+
+val nativeTransportLock = rootProject.layout.projectDirectory.file("native-transports.lock.json")
+val nativeLibsDir = layout.projectDirectory.dir("src/main/jniLibs")
+
+/** Fails the build when a bundled carrier binary does not match its pinned SHA-256. */
+val verifyNativeTransports by tasks.registering {
+    inputs.file(nativeTransportLock)
+    inputs.dir(nativeLibsDir)
+    doLast {
+        val lock = groovy.json.JsonSlurper().parse(nativeTransportLock.asFile) as Map<*, *>
+        val artifacts = lock["artifacts"] as Map<*, *>
+        val root = nativeLibsDir.asFile
+        var checked = 0
+        artifacts.forEach { (name, value) ->
+            val files = (value as Map<*, *>)["files"] as Map<*, *>
+            files.forEach { (path, expected) ->
+                val file = File(root, path.toString())
+                if (!file.isFile) throw GradleException("native-transports: $name is missing $path")
+                val actual = MessageDigest.getInstance("SHA-256")
+                    .digest(file.readBytes())
+                    .joinToString("") { "%02x".format(it) }
+                if (!actual.equals(expected.toString(), ignoreCase = true)) {
+                    throw GradleException(
+                        "native-transports: $path does not match the lock\n" +
+                            "  expected $expected\n" +
+                            "  actual   $actual",
+                    )
+                }
+                checked++
+            }
+        }
+        logger.lifecycle("native-transports: $checked files verified")
+    }
 }
 
 android {
@@ -49,7 +85,7 @@ android {
 }
 
 tasks.matching { it.name == "preBuild" }.configureEach {
-    dependsOn(generateRootLicenseAsset)
+    dependsOn(generateRootLicenseAsset, verifyNativeTransports)
 }
 
 dependencies {

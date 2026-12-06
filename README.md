@@ -75,14 +75,19 @@ Test settings and Domain lists are available from the tester.
 **Add profile → qWDTT**, then open the pencil:
 
 - **Server**: address, port, qWDTT server password (not the VK password).
-- **VK account**: status, Sign in to VK, Sign out.
-- **VK calls**: hashes/links, Create VK call, Test call join, TURN status.
-- **Tunnel**: workers, auth mode, obfuscation, TURN transport, custom TURN, DNS
-  and fallback, optional RTP-obfs AEAD.
+- **VK**: the auth mode. **VK Teams (no login)** is the default for new profiles:
+  the client creates a room itself and no VK account or call link is needed.
+  **VK account** keeps the classic flow (status, Sign in to VK, Sign out) and
+  **Anonymous call hash** joins a known call.
+- **VK calls**: hashes/links, Create VK call, Test call join, TURN status; shown
+  for the modes that use them.
+- **Tunnel**: workers, captcha solver, obfuscation, TURN transport, custom TURN,
+  DNS and fallback, optional RTP-obfs AEAD.
 - **Ports**: internal and local SOCKS5 ports.
 
-TURN credentials are requested when the profile connects. The VK session is
-shared; call links and tunnel settings are per profile.
+TURN credentials are requested when the profile connects. In VK Teams mode the
+room cache lives in the app's files and is reused until it expires. The VK
+session is shared; call links and tunnel settings are per profile.
 
 ### qWDTT links
 
@@ -101,8 +106,9 @@ JSON/Base64 and `.qwdtt` files are not supported.
 ## Updates
 
 Install new qbThrone builds from **About → Check for updates**; profiles are kept.
-ByeDPI strategy and site lists can be refreshed from Test settings. Data-only
-updates and profile badges are planned and will not require a new APK.
+The app also checks for updates every 6 hours and when it starts, and shows a
+notification when a new version exists. ByeDPI strategy and site lists can be
+refreshed from Test settings.
 
 ## Development
 

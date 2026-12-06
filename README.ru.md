@@ -75,14 +75,19 @@ Test settings и Domain lists доступны из тестера.
 **Add profile → qWDTT**, затем карандаш:
 
 - **Server**: адрес, порт, пароль qWDTT-сервера (не пароль VK).
-- **VK account**: статус, Sign in to VK, Sign out.
-- **VK calls**: хеши/ссылки, Create VK call, Test call join, статус TURN.
-- **Tunnel**: workers, auth mode, obfuscation, TURN transport, свой TURN, DNS и
-  fallback, опционально RTP-obfs AEAD.
+- **VK**: режим авторизации. **VK Teams (no login)** — по умолчанию для новых
+  профилей: клиент сам создаёт комнату, вход в VK и ссылка на звонок не нужны.
+  **VK account** — классический режим (статус, Sign in to VK, Sign out),
+  **Anonymous call hash** — вход по известному звонку.
+- **VK calls**: хеши/ссылки, Create VK call, Test call join, статус TURN;
+  показываются только в режимах, где нужны.
+- **Tunnel**: workers, captcha solver, obfuscation, TURN transport, свой TURN,
+  DNS и fallback, опционально RTP-obfs AEAD.
 - **Ports**: внутренний и локальный SOCKS5-порты.
 
-TURN-credentials запрашиваются при подключении профиля. VK-сессия общая; ссылки
-на звонки и настройки туннеля — у каждого профиля свои.
+TURN-credentials запрашиваются при подключении профиля. В режиме VK Teams кеш
+комнат лежит в файлах приложения и переиспользуется, пока не истечёт. VK-сессия
+общая; ссылки на звонки и настройки туннеля — у каждого профиля свои.
 
 ### Ссылки qWDTT
 
@@ -101,8 +106,9 @@ JSON/Base64 и `.qwdtt`-файлы не поддержаны.
 ## Обновления
 
 Новые сборки qbThrone ставятся через **About → Check for updates**, профили
-сохраняются. Списки стратегий и сайтов ByeDPI обновляются из Test settings.
-Data-обновления и бейджи на профилях запланированы и не потребуют нового APK.
+сохраняются. Приложение также проверяет обновления каждые 6 часов и при запуске,
+и показывает уведомление, когда есть новая версия. Списки стратегий и сайтов
+ByeDPI обновляются из Test settings.
 
 ## Разработка
 

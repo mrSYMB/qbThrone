@@ -128,6 +128,8 @@ object VkSession {
             ) {
                 return@withContext current.first
             }
+            // A stale token may still be accepted; VK answers code 5 and the caller retries with refresh.
+            if (!forceRefresh) current?.let { return@withContext it.first }
             null
         }
 
@@ -296,7 +298,8 @@ object VkApiJoin {
         clean: String,
         forceRefresh: Boolean,
     ): Result<VkTurnCreds> = runCatching {
-        val token = VkSession.token(context, forceRefresh = forceRefresh) ?: error("нет токена VK")
+        val token = VkSession.token(context, forceRefresh = forceRefresh)
+            ?: error("сессия VK истекла — откройте профиль и войдите в VK заново")
         val ua = android.webkit.WebSettings.getDefaultUserAgent(context)
 
         val callTokenResp = post(

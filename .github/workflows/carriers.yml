@@ -1,0 +1,65 @@
+name: Native carriers
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: qWDTT tag or commit in SpaceNeuroX/proxy-turn-vk-android
+        required: true
+        default: v1.5.0
+
+permissions:
+  contents: read
+
+jobs:
+  qwdtt:
+    name: qWDTT ${{ matrix.abi }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, x86_64]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: '1.27.4'
+          cache: false
+
+      - name: Install NDK
+        run: |
+          echo y | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358'
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+
+      - name: Fetch qWDTT sources
+        run: |
+          git init -q "$RUNNER_TEMP/qwdtt"
+          git -C "$RUNNER_TEMP/qwdtt" fetch -q --depth 1 https://github.com/SpaceNeuroX/proxy-turn-vk-android "${{ inputs.ref }}"
+          git -C "$RUNNER_TEMP/qwdtt" checkout -q --detach FETCH_HEAD
+          echo "QWDTT_COMMIT=$(git -C "$RUNNER_TEMP/qwdtt" rev-parse HEAD)" >> "$GITHUB_ENV"
+
+      - name: Build libclient.so
+        working-directory: ${{ runner.temp }}/qwdtt/go_client
+        run: |
+          go mod tidy
+          case "${{ matrix.abi }}" in
+            arm64-v8a) arch=arm64; cc=aarch64-linux-android21-clang ;;
+            x86_64)    arch=amd64; cc=x86_64-linux-android21-clang ;;
+          esac
+          GOOS=android GOARCH=$arch CGO_ENABLED=1 \
+            CC="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/$cc" \
+            go build -trimpath -ldflags=-checklinkname=0 -o libclient.so .
+          sha256sum libclient.so | tee libclient.sha256
+
+      - name: Upload binary and checksum
+        uses: actions/upload-artifact@v7
+        with:
+          name: qwdtt-${{ matrix.abi }}
+          path: |
+            ${{ runner.temp }}/qwdtt/go_client/libclient.so
+            ${{ runner.temp }}/qwdtt/go_client/libclient.sha256
+          if-no-files-found: error

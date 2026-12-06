@@ -69,7 +69,10 @@ object UpdateManager {
     /** Main-process start: leftovers of a finished or interrupted update. */
     fun onAppStart(context: Context) {
         scope.launch { updateDir(context).deleteRecursively() }
-        if (BuildConfig.IN_APP_UPDATER) UpdateScheduler.schedule(keepExisting = true)
+        if (BuildConfig.IN_APP_UPDATER) {
+            UpdateScheduler.schedule(keepExisting = true)
+            UpdateScheduler.checkOnStart(context)
+        }
     }
 
     @Synchronized

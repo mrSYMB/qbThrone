@@ -28,7 +28,37 @@
 
     </PreferenceCategory>
 
-    <PreferenceCategory app:title="VK account">
+    <PreferenceCategory app:key="vk_mode_category" app:title="VK">
+
+        <moe.matsuri.nb4a.ui.SimpleMenuPreference
+            app:icon="@drawable/ic_baseline_person_24"
+            app:key="vkAuthMode"
+            app:title="VK auth mode"
+            app:entries="@array/qwdtt_vk_auth_entries"
+            app:entryValues="@array/qwdtt_vk_auth_values"
+            app:defaultValue="teams"
+            app:useSimpleSummaryProvider="true" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory app:key="teams_category" app:title="VK Teams">
+
+        <Preference
+            app:icon="@drawable/ic_baseline_nfc_24"
+            app:key="teams_status"
+            app:selectable="false"
+            app:summary="Rooms are created automatically, no VK login needed"
+            app:title="Room cache" />
+
+        <Preference
+            app:icon="@drawable/ic_action_delete"
+            app:key="teams_reset"
+            app:summary="Force a new VK Teams room on the next connect"
+            app:title="Reset VK Teams cache" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory app:key="vk_account_category" app:title="VK account">
 
         <Preference
             app:icon="@drawable/ic_baseline_person_24"
@@ -49,7 +79,7 @@
 
     </PreferenceCategory>
 
-    <PreferenceCategory app:title="VK calls">
+    <PreferenceCategory app:key="vk_calls_category" app:title="VK calls">
 
         <EditTextPreference
             app:icon="@drawable/ic_baseline_nfc_24"
@@ -83,22 +113,23 @@
         <EditTextPreference
             app:icon="@drawable/ic_baseline_compare_arrows_24"
             app:key="workers"
-            app:title="Workers per link"
-            app:useSimpleSummaryProvider="true" />
-
-        <moe.matsuri.nb4a.ui.SimpleMenuPreference
-            app:icon="@drawable/ic_baseline_person_24"
-            app:key="vkAuthMode"
-            app:title="VK auth mode"
-            app:entries="@array/qwdtt_vk_auth_entries"
-            app:entryValues="@array/qwdtt_vk_auth_values"
-            app:defaultValue="account"
+            app:title="Workers"
+            app:summary="9–54 in VK Teams mode, one worker group per nine"
             app:useSimpleSummaryProvider="true" />
 
         <EditTextPreference
             app:icon="@drawable/ic_baseline_compare_arrows_24"
             app:key="accountPerHash"
             app:title="Workers per VK hash"
+            app:useSimpleSummaryProvider="true" />
+
+        <moe.matsuri.nb4a.ui.SimpleMenuPreference
+            app:icon="@drawable/ic_baseline_bug_report_24"
+            app:key="captchaMode"
+            app:title="Captcha solver"
+            app:entries="@array/qwdtt_captcha_entries"
+            app:entryValues="@array/qwdtt_captcha_values"
+            app:defaultValue="auto"
             app:useSimpleSummaryProvider="true" />
 
         <moe.matsuri.nb4a.ui.SimpleMenuPreference

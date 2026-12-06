@@ -7,6 +7,7 @@ import io.nekohasekai.sagernet.outbound.BuildResult
 import io.nekohasekai.sagernet.outbound.Outbound
 import io.nekohasekai.sagernet.outbound.json.JsonObject
 import io.nekohasekai.sagernet.outbound.link.LinkParser
+import java.io.File
 
 /**
  * qWDTT (VK TURN) profile.
@@ -20,7 +21,8 @@ class Qwdtt : Outbound("qwdtt") {
     @JvmField var password: String = ""
     @JvmField var vkHashes: String = ""
     @JvmField var workers: Int = 9
-    @JvmField var vkAuthMode: String = "account"
+    @JvmField var vkAuthMode: String = "teams"
+    @JvmField var captchaMode: String = "auto"
     @JvmField var vkCredsFile: String = ""
     @JvmField var obfs: String = "audio"
     @JvmField var turnTransport: String = "tcp"
@@ -37,6 +39,11 @@ class Qwdtt : Outbound("qwdtt") {
 
     init {
         serverPort = 56000
+    }
+
+    companion object {
+        /** Shared VK Teams room cache; the Go client creates and reuses rooms here. */
+        fun teamsCacheFile(context: Context): File = File(context.filesDir, "teams_creds.json")
     }
 
     override fun displayType(): String = "qWDTT"
@@ -56,6 +63,8 @@ class Qwdtt : Outbound("qwdtt") {
         if (obj.contains("vk_hashes")) vkHashes = obj.string("vk_hashes")
         if (obj.contains("workers")) workers = obj.int("workers")
         if (obj.contains("vk_auth_mode")) vkAuthMode = obj.string("vk_auth_mode")
+        else if (obj.string("vk_hashes").isNotBlank()) vkAuthMode = "account"
+        if (obj.contains("captcha_mode")) captchaMode = obj.string("captcha_mode")
         if (obj.contains("vk_creds_file")) vkCredsFile = obj.string("vk_creds_file")
         if (obj.contains("obfs")) obfs = obj.string("obfs")
         if (obj.contains("turn_transport")) turnTransport = obj.string("turn_transport")
@@ -80,6 +89,7 @@ class Qwdtt : Outbound("qwdtt") {
         obj["vk_hashes"] = vkHashes
         obj["workers"] = workers
         obj["vk_auth_mode"] = vkAuthMode
+        obj["captcha_mode"] = captchaMode
         if (vkCredsFile.isNotEmpty()) obj["vk_creds_file"] = vkCredsFile
         obj["obfs"] = obfs
         obj["turn_transport"] = turnTransport
@@ -144,14 +154,20 @@ class Qwdtt : Outbound("qwdtt") {
     ): Array<String> {
         if (server.isBlank()) error("qWDTT: server is empty")
         if (password.isBlank()) error("qWDTT: password is empty")
+        val teams = vkAuthMode.equals("teams", ignoreCase = true)
         val hashes = hashesOverride?.takeIf { it.isNotBlank() } ?: vkHashes
-        if (hashes.isBlank()) error("qWDTT: VK hashes are empty")
+        if (!teams && hashes.isBlank()) error("qWDTT: VK hashes are empty")
 
-        val mode = if (vkAuthMode.equals("anonymous", ignoreCase = true)) "anonymous" else "account"
+        val mode = when {
+            teams -> "teams"
+            vkAuthMode.equals("anonymous", ignoreCase = true) -> "anonymous"
+            else -> "account"
+        }
+        val workerCount = if (teams) (workers.coerceIn(9, 54) / 9) * 9 else workers
         val args = mutableListOf(
             "-peer", "$server:$serverPort",
-            "-vk", hashes,
-            "-n", workers.toString(),
+            "-vk", if (teams) "vkteams" else hashes,
+            "-n", workerCount.toString(),
             "-listen", "127.0.0.1:$internalPort",
             "-device-id", Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID) ?: "unknown",
             "-password", password,
@@ -161,7 +177,12 @@ class Qwdtt : Outbound("qwdtt") {
             "-mode", "socks",
             "-socks", "127.0.0.1:$socksPort",
             "-vk-auth", mode,
+            "-captcha-mode", captchaMode.ifBlank { "auto" },
         )
+        if (teams) {
+            args.add("-teams-cache")
+            args.add(teamsCacheFile(context).absolutePath)
+        }
         if (mode == "account") {
             args.add("-account-per-hash")
             args.add(accountPerHash.toString())

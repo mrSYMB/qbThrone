@@ -1,0 +1,27 @@
+qbThrone native carriers
+========================
+
+Every native binary in app/src/main/jniLibs is pinned in native-transports.lock.json
+with its SHA-256. The build fails if a binary does not match the lock.
+
+libbyedpi.so, libciadpi.so
+  project: https://github.com/romanvht/ByeByeDPI
+  commit:  e0061427e7d1fea14b4178c908c5f8c2d60d8b3f
+  license: GPL-3.0, see BYEBYEDPI-LICENSE
+  built:   Android NDK r28b, arm64-v8a and x86_64
+
+libclient.so
+  project: https://github.com/SpaceNeuroX/proxy-turn-vk-android
+  tag:     v1.5.0
+  commit:  3c5ccb6ae0e80c04a81c5177e4e2d8eb0d4cc649
+  license: GPL-3.0, see QWDTT-LICENSE
+  built:   go_client with GOOS=android, CGO_ENABLED=1, NDK r28b clang 21, go1.27.4
+
+libhev-socks5-tunnel.so
+  project: https://github.com/throneproj/Throne
+  commit:  365c012dad1e2fdf2b5eca311ef3781265128da3
+  license: GPL-3.0
+  source:  shipped unchanged by ThroneCore.aar
+
+The full source of qbThrone, including the build scripts and the lock file, is at
+https://github.com/mrSYMB/qbThrone under GPL-3.0.

@@ -177,12 +177,22 @@
     <string name="qwdtt_no_dtls">Direct mode (no DTLS)</string>
     <string name="qwdtt_account_per_hash">Workers per VK hash</string>
     <string-array name="qwdtt_vk_auth_entries">
-        <item>Account</item>
-        <item>Anonymous</item>
+        <item>VK Teams (no login)</item>
+        <item>VK account</item>
+        <item>Anonymous call hash</item>
     </string-array>
     <string-array name="qwdtt_vk_auth_values">
+        <item>teams</item>
         <item>account</item>
         <item>anonymous</item>
+    </string-array>
+    <string-array name="qwdtt_captcha_entries">
+        <item>Auto</item>
+        <item>JS solver</item>
+    </string-array>
+    <string-array name="qwdtt_captcha_values">
+        <item>auto</item>
+        <item>rjs</item>
     </string-array>
     <string-array name="qwdtt_obfs_entries">
         <item>Audio</item>
@@ -1943,7 +1953,7 @@
     <string name="cag_updates">Updates</string>
     <string name="allow_beta_update">Allow updating to beta versions</string>
     <string name="allow_beta_update_sum">Also offer pre-releases when checking for updates</string>
-    <string name="update_check_auto">Check for updates daily</string>
+    <string name="update_check_auto">Check for updates every 6 hours</string>
     <string name="update_check_auto_sum">Show a notification when a new version is available</string>
 
     <!-- Logs -->

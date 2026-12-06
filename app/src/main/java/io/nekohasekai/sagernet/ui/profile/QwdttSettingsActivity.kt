@@ -30,6 +30,12 @@ class QwdttSettingsActivity : BindingSettingsActivity<Qwdtt>() {
     private var vkLogin: Preference? = null
     private var credsStatus: Preference? = null
     private var vkHashes: EditTextPreference? = null
+    private var vkAccountCategory: Preference? = null
+    private var vkCallsCategory: Preference? = null
+    private var teamsCategory: Preference? = null
+    private var teamsStatus: Preference? = null
+    private var accountPerHash: Preference? = null
+    private var vkMode = "teams"
 
     override fun createEntity() = Qwdtt()
 
@@ -43,6 +49,7 @@ class QwdttSettingsActivity : BindingSettingsActivity<Qwdtt>() {
         pbm.text("vkHashes")
         pbm.text("workers")
         pbm.text("vkAuthMode")
+        pbm.text("captchaMode")
         pbm.int("accountPerHash")
         pbm.text("obfs")
         pbm.text("turnTransport")
@@ -64,6 +71,25 @@ class QwdttSettingsActivity : BindingSettingsActivity<Qwdtt>() {
         vkLogin = findPreference("vk_login")
         credsStatus = findPreference("creds_status")
         vkHashes = findPreference("vkHashes")
+        vkAccountCategory = findPreference("vk_account_category")
+        vkCallsCategory = findPreference("vk_calls_category")
+        teamsCategory = findPreference("teams_category")
+        teamsStatus = findPreference("teams_status")
+        accountPerHash = findPreference("accountPerHash")
+
+        val modePref = findPreference<androidx.preference.DropDownPreference>("vkAuthMode")
+        vkMode = modePref?.value ?: "teams"
+        modePref?.setOnPreferenceChangeListener { _, newValue ->
+            vkMode = newValue?.toString() ?: "teams"
+            view?.post { refreshVk() }
+            true
+        }
+        findPreference<Preference>("teams_reset")?.setOnPreferenceClickListener {
+            Qwdtt.teamsCacheFile(this@QwdttSettingsActivity).delete()
+            toast("VK Teams cache deleted")
+            refreshVk()
+            true
+        }
 
         vkLogin?.setOnPreferenceClickListener {
             startActivity(Intent(this@QwdttSettingsActivity, VkLoginActivity::class.java))
@@ -93,6 +119,21 @@ class QwdttSettingsActivity : BindingSettingsActivity<Qwdtt>() {
     }
 
     private fun refreshVk() {
+        val teams = vkMode == "teams"
+        val account = vkMode == "account"
+        vkAccountCategory?.isVisible = account
+        vkCallsCategory?.isVisible = account
+        teamsCategory?.isVisible = teams
+        accountPerHash?.isVisible = account
+
+        val teamsCache = Qwdtt.teamsCacheFile(this)
+        teamsStatus?.summary = if (teamsCache.isFile) {
+            val ageMin = (System.currentTimeMillis() - teamsCache.lastModified()) / 60_000
+            "${teamsCache.length() / 1024} KB, ${ageMin} min old; reused while valid"
+        } else {
+            "Empty; a room is created on the first connect"
+        }
+
         val signedIn = VkSession.hasSession(this)
         if (signedIn) {
             VkSession.persistCookies(this)

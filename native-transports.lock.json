@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "artifacts": {
+    "byedpi": {
+      "source": "https://github.com/romanvht/ByeByeDPI",
+      "commit": "e0061427e7d1fea14b4178c908c5f8c2d60d8b3f",
+      "license": "GPL-3.0",
+      "build": "ByeByeDPI app/src/main/cpp (libbyedpi) and its ciadpi sources, Android NDK r28b, arm64-v8a and x86_64",
+      "files": {
+        "arm64-v8a/libbyedpi.so": "05ead3dbf7212d79864b4160777264d48095e50e437758f3f0e402b29068cb23",
+        "arm64-v8a/libciadpi.so": "671f30dfc926dcbd687870cf1a82947d97e950437a3877aaf20d20db41c0beed",
+        "x86_64/libbyedpi.so": "c9c6b123fb4f26f32512d1c6e202ddaf597565b8aef46618ae2f64860b81af99",
+        "x86_64/libciadpi.so": "9dda288781afe986531a7bce18d67f3be9261e3502604c3ea523608025582b95"
+      }
+    },
+    "qwdtt": {
+      "source": "https://github.com/SpaceNeuroX/proxy-turn-vk-android",
+      "tag": "v1.5.0",
+      "commit": "3c5ccb6ae0e80c04a81c5177e4e2d8eb0d4cc649",
+      "license": "GPL-3.0",
+      "build": "go_client: GOOS=android GOARCH=arm64/amd64 CGO_ENABLED=1, NDK r28b clang 21, go1.27.4, PIE executable",
+      "files": {
+        "arm64-v8a/libclient.so": "02a3ef937ca74422cd042d92dbe5c429a246af1d75ece7519935aafb1bf6b9c3",
+        "x86_64/libclient.so": "00d867b6f3bbf5bfb9a7d6a51aa0aa9fc23a888042cdf071a851c1c7977271c3"
+      }
+    },
+    "thronecore": {
+      "source": "https://github.com/throneproj/Throne",
+      "commit": "365c012dad1e2fdf2b5eca311ef3781265128da3",
+      "license": "GPL-3.0",
+      "build": "shipped by ThroneCore.aar (hev-socks5-tunnel), unchanged",
+      "files": {
+        "arm64-v8a/libhev-socks5-tunnel.so": "4e12a4aec1078803b118a768e0f078a4ec29ce8dd53a985d242dcd769bab89c7",
+        "x86_64/libhev-socks5-tunnel.so": "332a303adc997708b88d331f5f538eebbe4c96995952e59af7bffa37b9fe8e6d"
+      }
+    }
+  }
+}

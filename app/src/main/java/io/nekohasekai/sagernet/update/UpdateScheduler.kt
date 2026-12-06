@@ -24,10 +24,46 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-/** The Android-only daily update check (updateCheckAuto): a notification when a newer release exists. */
+/** The Android-only periodic update check (updateCheckAuto): a notification when a newer release exists. */
 object UpdateScheduler {
 
     private const val WORK_NAME = "UpdateCheck"
+    private const val STATE_PREFS = "update_state"
+    private const val KEY_LAST_CHECK = "last_check"
+    private const val INTERVAL_HOURS = 6L
+    private const val INTERVAL_MS = INTERVAL_HOURS * 60 * 60 * 1000L
+
+    /** Last completed attempt, wall clock; a foreground start reuses it instead of asking GitHub again. */
+    fun lastCheck(context: Context): Long =
+        context.getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE)
+            .getLong(KEY_LAST_CHECK, 0L)
+
+    private fun markChecked(context: Context) {
+        context.getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE)
+            .edit().putLong(KEY_LAST_CHECK, System.currentTimeMillis()).apply()
+    }
+
+    /** One check with the same notification rules as the worker; also used when the app comes to the foreground. */
+    suspend fun checkNow(context: Context) {
+        if (!BuildConfig.IN_APP_UPDATER || !DataStore.updateCheckAuto) return
+        val result = withContext(Dispatchers.IO) { UpdateChecker.check(context) }
+        markChecked(context)
+        if (result is UpdateChecker.Result.Available) {
+            val offer = result.offer
+            if (offer.versionCode == 0L || offer.versionCode != DataStore.updateSkippedVersionCode) {
+                UpdateNotifications.available(context, offer)
+            }
+        }
+    }
+
+    /** On app start: keep the periodic work, and check at most once per interval. */
+    fun checkOnStart(context: Context) {
+        runOnDefaultDispatcher {
+            if (!BuildConfig.IN_APP_UPDATER || !DataStore.updateCheckAuto) return@runOnDefaultDispatcher
+            if (System.currentTimeMillis() - lastCheck(context) < INTERVAL_MS) return@runOnDefaultDispatcher
+            checkNow(context)
+        }
+    }
 
     /**
      * (Re)schedules or cancels the daily check; [keepExisting] (app start) leaves a scheduled check alone. [enabled]
@@ -41,7 +77,7 @@ object UpdateScheduler {
                     workManager.cancelUniqueWork(WORK_NAME).await()
                     return@runOnDefaultDispatcher
                 }
-                val request = PeriodicWorkRequest.Builder(CheckTask::class.java, 1, TimeUnit.DAYS)
+                val request = PeriodicWorkRequest.Builder(CheckTask::class.java, INTERVAL_HOURS, TimeUnit.HOURS)
                     .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                     .setInputData(
                         // Runs in the :bg process like the other workers.
@@ -71,14 +107,7 @@ object UpdateScheduler {
 
     class CheckTask(appContext: Context, params: WorkerParameters) : RemoteCoroutineWorker(appContext, params) {
         override suspend fun doRemoteWork(): Result {
-            if (!BuildConfig.IN_APP_UPDATER || !DataStore.updateCheckAuto) return Result.success()
-            val result = withContext(Dispatchers.IO) { UpdateChecker.check(applicationContext) }
-            if (result is UpdateChecker.Result.Available) {
-                val offer = result.offer
-                if (offer.versionCode == 0L || offer.versionCode != DataStore.updateSkippedVersionCode) {
-                    UpdateNotifications.available(applicationContext, offer)
-                }
-            }
+            checkNow(applicationContext)
             return Result.success()
         }
     }

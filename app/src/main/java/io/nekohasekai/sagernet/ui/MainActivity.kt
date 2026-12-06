@@ -35,6 +35,7 @@ import io.nekohasekai.sagernet.aidl.TrafficDataBatch
 import io.nekohasekai.sagernet.bg.BaseService
 import io.nekohasekai.sagernet.bg.SagerConnection
 import io.nekohasekai.sagernet.bg.VpnAuthClient
+import io.nekohasekai.sagernet.bg.carrier.qwdtt.vk.VkSession
 import io.nekohasekai.sagernet.bg.test.TestSpec
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.SettingsRegistry
@@ -201,6 +202,14 @@ class MainActivity : ThemedActivity(),
         super.onResume()
         MessageStore.setCurrentActivity(this)
         DataStore.serviceError.takeIf { it.isNotEmpty() }?.let(::showServiceError)
+
+        // The qWDTT carrier runs in :bg, where WebView cookies are unavailable. Keep the
+        // cross-process cookie file fresh so a stale API token can be refreshed after an update.
+        Thread {
+            runCatching {
+                if (VkSession.hasSession(this)) VkSession.persistCookies(this)
+            }
+        }.start()
 
         if (DataStore.hideFromRecentApps) {
             applyHideFromRecentApps(DataStore.hideFromRecentApps)
