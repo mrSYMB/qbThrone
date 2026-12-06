@@ -101,13 +101,14 @@ jobs:
               x86_64)    cc=x86_64-linux-android21-clang ;;
             esac
             "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/$cc" \
-              -D_DEFAULT_SOURCE -I. -std=c99 -O2 -Wall -Wno-unused -Wextra \
+              -D_DEFAULT_SOURCE -DANDROID_APP "-DPKGNAME=io/github/romanvht/byedpi/core" \
+              -I. -std=c99 -O3 -Wall -Wno-unused -Wextra \
               -Wno-unused-parameter -pedantic \
               -c packets.c main.c conev.c proxy.c desync.c mpool.c extend.c
             "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/$cc" -pie \
               -Wl,-z,max-page-size=16384 \
               -o "$GITHUB_WORKSPACE/app/src/main/jniLibs/$abi/libciadpi.so" \
-              packets.o main.o conev.o proxy.o desync.o mpool.o extend.o
+              packets.o main.o conev.o proxy.o desync.o mpool.o extend.o -llog
             rm -f ./*.o
           done
           test -f "$GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a/libciadpi.so"
