@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src=".github/images/qbthrone-icon.png" width="132" alt="qbThrone icon">
+
 # qbThrone
 
 **Unofficial Throne fork with native ByeDPI and qWDTT profiles**
@@ -7,7 +9,7 @@
 [![Release](https://img.shields.io/github/v/release/mrSYMB/qbThrone?style=flat-square&label=release&color=2F80ED)](https://github.com/mrSYMB/qbThrone/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/mrSYMB/qbThrone/total?style=flat-square&logo=github&label=downloads)](https://github.com/mrSYMB/qbThrone/releases)
 [![Stars](https://img.shields.io/github/stars/mrSYMB/qbThrone?style=flat-square&logo=github&label=stars)](https://github.com/mrSYMB/qbThrone/stargazers)
-[![License](https://img.shields.io/github/license/mrSYMB/qbThrone?style=flat-square&color=6E7781)](LICENSE)
+[![License](https://img.shields.io/github/license/mrSYMB/qbThrone?style=flat-square&color=6E7781&v=2)](LICENSE)
 [![Android](https://img.shields.io/badge/Android-7.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](#requirements)
 
 [English](README.md) · [Русский](README.ru.md)
