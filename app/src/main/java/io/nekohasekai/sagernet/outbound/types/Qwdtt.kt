@@ -53,6 +53,10 @@ class Qwdtt : Outbound("qwdtt") {
         obj["type"] = "socks"
         obj["server"] = "127.0.0.1"
         obj["server_port"] = socksPort
+        if (socksAuth) {
+            obj["username"] = socksUser
+            obj["password"] = socksPass
+        }
         return BuildResult(obj)
     }
 
