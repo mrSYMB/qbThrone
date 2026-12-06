@@ -1,0 +1,168 @@
+name: Upstream watch
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Build a beta from the current pins, even without an upstream change
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: upstream-watch
+  cancel-in-progress: true
+
+jobs:
+  beta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: unified
+          fetch-depth: 0
+
+      - name: Detect upstream releases
+        id: detect
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ "${{ inputs.force }}" = "true" ]; then
+            python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          lock = json.load(open("native-transports.lock.json", encoding="utf-8"))
+          print("changed=true")
+          for name in ("byedpi", "qwdtt"):
+              entry = lock["artifacts"][name]
+              print(f"{name}_tag={entry['tag']}")
+              print(f"{name}_commit={entry['commit']}")
+          PY
+          else
+            python3 scripts/upstream_watch.py
+          fi
+
+      - name: Nothing changed
+        if: steps.detect.outputs.changed != 'true'
+        run: echo "Upstream carriers are unchanged"
+
+      - name: Setup Go
+        if: steps.detect.outputs.changed == 'true'
+        uses: actions/setup-go@v7
+        with:
+          go-version: '1.27.4'
+          cache: false
+
+      - name: Install SDK and NDK
+        if: steps.detect.outputs.changed == 'true'
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          echo y | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            --install 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+
+      - name: Build qWDTT
+        if: steps.detect.outputs.changed == 'true' && steps.detect.outputs.qwdtt_tag != ''
+        run: |
+          set -euo pipefail
+          SRC="$RUNNER_TEMP/qwdtt"
+          git init -q "$SRC"
+          git -C "$SRC" fetch -q --depth 1 https://github.com/SpaceNeuroX/proxy-turn-vk-android "${{ steps.detect.outputs.qwdtt_tag }}"
+          git -C "$SRC" checkout -q --detach FETCH_HEAD
+          cd "$SRC/go_client"
+          go mod tidy
+          for abi in arm64-v8a x86_64; do
+            case "$abi" in
+              arm64-v8a) arch=arm64; cc=aarch64-linux-android21-clang ;;
+              x86_64)    arch=amd64; cc=x86_64-linux-android21-clang ;;
+            esac
+            GOOS=android GOARCH=$arch CGO_ENABLED=1 \
+              CC="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/$cc" \
+              go build -trimpath -ldflags=-checklinkname=0 -o "$GITHUB_WORKSPACE/app/src/main/jniLibs/$abi/libclient.so" .
+          done
+
+      - name: Build ByeByeDPI
+        if: steps.detect.outputs.changed == 'true' && steps.detect.outputs.byedpi_tag != ''
+        run: |
+          set -euo pipefail
+          SRC="$RUNNER_TEMP/byedpi"
+          git clone -q --recursive --depth 1 --branch "${{ steps.detect.outputs.byedpi_tag }}" \
+            https://github.com/romanvht/ByeByeDPI "$SRC"
+          cd "$SRC/app/src/main/cpp/byedpi"
+          for abi in arm64-v8a x86_64; do
+            case "$abi" in
+              arm64-v8a) cc=aarch64-linux-android21-clang ;;
+              x86_64)    cc=x86_64-linux-android21-clang ;;
+            esac
+            "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/$cc" \
+              -D_DEFAULT_SOURCE -I. -std=c99 -O2 -Wall -Wno-unused -Wextra \
+              -Wno-unused-parameter -pedantic \
+              -c packets.c main.c conev.c proxy.c desync.c mpool.c extend.c
+            "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/$cc" -pie \
+              -Wl,-z,max-page-size=16384 \
+              -o "$GITHUB_WORKSPACE/app/src/main/jniLibs/$abi/libciadpi.so" \
+              packets.o main.o conev.o proxy.o desync.o mpool.o extend.o
+            rm -f ./*.o
+          done
+          test -f "$GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a/libciadpi.so"
+          test -f "$GITHUB_WORKSPACE/app/src/main/jniLibs/x86_64/libciadpi.so"
+
+      - name: Update pins and version
+        if: steps.detect.outputs.changed == 'true'
+        env:
+          BYEDPI_TAG: ${{ steps.detect.outputs.byedpi_tag }}
+          BYEDPI_COMMIT: ${{ steps.detect.outputs.byedpi_commit }}
+          QWDTT_TAG: ${{ steps.detect.outputs.qwdtt_tag }}
+          QWDTT_COMMIT: ${{ steps.detect.outputs.qwdtt_commit }}
+        run: |
+          python3 scripts/update_native_lock.py | tee version.txt
+          VERSION=$(sed -n 's/^VERSION_NAME=//p' nb4a.properties)
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Build beta APK
+        if: steps.detect.outputs.changed == 'true'
+        uses: ./.github/actions/android-build
+        with:
+          tasks: app:assembleOssRelease
+          channel: preview
+          build-number: ${{ github.run_number }}
+          sign: 'true'
+        env:
+          SIGNING_KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+
+      - name: Prepare beta assets
+        if: steps.detect.outputs.changed == 'true'
+        run: python3 buildScript/release_assets.py app/build/outputs/apk/oss/release dist preview
+
+      - name: Commit, tag and publish
+        if: steps.detect.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BYEDPI_TAG: ${{ steps.detect.outputs.byedpi_tag }}
+          QWDTT_TAG: ${{ steps.detect.outputs.qwdtt_tag }}
+        run: |
+          set -euo pipefail
+          TAG="v${VERSION}-pre.${GITHUB_RUN_NUMBER}"
+          git config user.name "qbThrone bot"
+          git config user.email "183980568+mrSYMB@users.noreply.github.com"
+          git add native-transports.lock.json nb4a.properties app/src/main/jniLibs
+          git commit -m "carriers: beta ${VERSION} (ByeByeDPI ${BYEDPI_TAG:-unchanged}, qWDTT ${QWDTT_TAG:-unchanged})"
+          git pull --rebase origin unified
+          git tag "$TAG"
+          git push origin HEAD:unified
+          git push origin "$TAG"
+          NOTES="Automatic beta build. ByeByeDPI: ${BYEDPI_TAG:-unchanged}; qWDTT: ${QWDTT_TAG:-unchanged}. Stable is published from a manual tag."
+          gh release create "$TAG" dist/* \
+            --title "qbThrone ${VERSION}-pre.${GITHUB_RUN_NUMBER}" \
+            --notes "$NOTES" \
+            --prerelease \
+            --verify-tag

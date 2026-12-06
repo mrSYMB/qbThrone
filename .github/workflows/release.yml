@@ -18,10 +18,28 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Release metadata
+        id: meta
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          if [[ "$tag" == *-pre.* ]]; then
+            build="${tag##*-pre.}"
+            echo "channel=preview" >> "$GITHUB_OUTPUT"
+            echo "build=$build" >> "$GITHUB_OUTPUT"
+            echo "prerelease=--prerelease" >> "$GITHUB_OUTPUT"
+          else
+            echo "channel=stable" >> "$GITHUB_OUTPUT"
+            echo "build=999" >> "$GITHUB_OUTPUT"
+            echo "prerelease=" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Build signed release
         uses: ./.github/actions/android-build
         with:
           tasks: app:assembleOssRelease
+          channel: ${{ steps.meta.outputs.channel }}
+          build-number: ${{ steps.meta.outputs.build }}
           sign: 'true'
         env:
           SIGNING_KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
@@ -31,7 +49,7 @@ jobs:
 
       - name: Prepare assets
         run: |
-          python3 buildScript/release_assets.py app/build/outputs/apk/oss/release dist stable
+          python3 buildScript/release_assets.py app/build/outputs/apk/oss/release dist "${{ steps.meta.outputs.channel }}"
           bash buildScript/release_notes.sh "${GITHUB_REF_NAME#v}" > notes.md
 
       - name: Publish release
@@ -41,4 +59,5 @@ jobs:
           gh release create "$GITHUB_REF_NAME" dist/* \
             --title "qbThrone ${GITHUB_REF_NAME#v}" \
             --notes-file notes.md \
+            ${{ steps.meta.outputs.prerelease }} \
             --verify-tag

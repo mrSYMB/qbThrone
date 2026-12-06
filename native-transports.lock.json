@@ -3,9 +3,11 @@
   "artifacts": {
     "byedpi": {
       "source": "https://github.com/romanvht/ByeByeDPI",
+      "tag": "v.1.8.2",
       "commit": "e0061427e7d1fea14b4178c908c5f8c2d60d8b3f",
       "license": "GPL-3.0",
       "build": "ByeByeDPI app/src/main/cpp (libbyedpi) and its ciadpi sources, Android NDK r28b, arm64-v8a and x86_64",
+      "note": "libciadpi.so is rebuilt from the pinned tag; libbyedpi.so is the legacy JNI wrapper and is not rebuilt",
       "files": {
         "arm64-v8a/libbyedpi.so": "05ead3dbf7212d79864b4160777264d48095e50e437758f3f0e402b29068cb23",
         "arm64-v8a/libciadpi.so": "671f30dfc926dcbd687870cf1a82947d97e950437a3877aaf20d20db41c0beed",
