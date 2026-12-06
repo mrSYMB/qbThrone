@@ -10,9 +10,9 @@
       "note": "libciadpi.so is rebuilt from the pinned tag; libbyedpi.so is the legacy JNI wrapper and is not rebuilt",
       "files": {
         "arm64-v8a/libbyedpi.so": "05ead3dbf7212d79864b4160777264d48095e50e437758f3f0e402b29068cb23",
-        "arm64-v8a/libciadpi.so": "671f30dfc926dcbd687870cf1a82947d97e950437a3877aaf20d20db41c0beed",
+        "arm64-v8a/libciadpi.so": "8f69fed612356c2f2d5bec394bf8bddb6ff144452b4ab3ba349c87c079fdca54",
         "x86_64/libbyedpi.so": "c9c6b123fb4f26f32512d1c6e202ddaf597565b8aef46618ae2f64860b81af99",
-        "x86_64/libciadpi.so": "9dda288781afe986531a7bce18d67f3be9261e3502604c3ea523608025582b95"
+        "x86_64/libciadpi.so": "1eb0245a2ef093902efad1f651525950b5090a3cdb9cae48f4c86bd1f4c0b71b"
       }
     },
     "qwdtt": {
@@ -22,8 +22,8 @@
       "license": "GPL-3.0",
       "build": "go_client: GOOS=android GOARCH=arm64/amd64 CGO_ENABLED=1, NDK r28b clang 21, go1.27.4, PIE executable",
       "files": {
-        "arm64-v8a/libclient.so": "02a3ef937ca74422cd042d92dbe5c429a246af1d75ece7519935aafb1bf6b9c3",
-        "x86_64/libclient.so": "00d867b6f3bbf5bfb9a7d6a51aa0aa9fc23a888042cdf071a851c1c7977271c3"
+        "arm64-v8a/libclient.so": "afca6a212060a9d2ec7e3aae586796e68f6ebe83dc6fe4c9d059836f342fa38c",
+        "x86_64/libclient.so": "f670555e8b7ecc9735a02a2f8003c1c1e678ae99705919592f55070e4343b066"
       }
     },
     "thronecore": {
