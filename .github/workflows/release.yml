@@ -50,7 +50,9 @@ jobs:
       - name: Prepare assets
         run: |
           python3 buildScript/release_assets.py app/build/outputs/apk/oss/release dist "${{ steps.meta.outputs.channel }}"
-          bash buildScript/release_notes.sh "${GITHUB_REF_NAME#v}" > notes.md
+          NOTES_VERSION="${GITHUB_REF_NAME#v}"
+          NOTES_VERSION="${NOTES_VERSION%-pre.*}"
+          bash buildScript/release_notes.sh "$NOTES_VERSION" > notes.md
 
       - name: Publish release
         env:

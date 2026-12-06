@@ -3,6 +3,11 @@
 * New qbThrone icon: dot-matrix `qb` with an adaptive foreground, background and monochrome layer for themed icons
 * New `qb` icon for the status bar, notifications and the Quick Settings tile
 
+#### 2.1.2-qb.8
+
+* ByeByeDPI: ciadpi rebuilt with the upstream Android build flags; the local SOCKS listener no longer exits with `accept: Invalid argument`
+* Beta releases now include the updater manifest, so pre-releases install in-app too
+
 #### 2.1.2-qb.7
 
 * qWDTT account mode: VK cookies are copied from the app's WebView at the moment you press Connect, so the background carrier can refresh the session instead of asking you to sign in again
