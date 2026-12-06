@@ -203,13 +203,9 @@ class MainActivity : ThemedActivity(),
         MessageStore.setCurrentActivity(this)
         DataStore.serviceError.takeIf { it.isNotEmpty() }?.let(::showServiceError)
 
-        // The qWDTT carrier runs in :bg, where WebView cookies are unavailable. Keep the
-        // cross-process cookie file fresh so a stale API token can be refreshed after an update.
-        Thread {
-            runCatching {
-                if (VkSession.hasSession(this)) VkSession.persistCookies(this)
-            }
-        }.start()
+        // Keep the cross-process cookie file fresh: :bg cannot read WebView cookies,
+        // and a stale token is refreshed from this file.
+        runCatching { VkSession.persistCookies(this) }
 
         if (DataStore.hideFromRecentApps) {
             applyHideFromRecentApps(DataStore.hideFromRecentApps)
@@ -617,6 +613,9 @@ class MainActivity : ThemedActivity(),
     }
 
     private fun launchConnect() {
+        // qWDTT account mode needs the VK cookies in :bg, where WebView cookies are invisible.
+        // Copy them at the moment of connect, the same way the original qWDTT client uses its live session.
+        runCatching { VkSession.persistCookies(this) }
         try {
             connect.launch(null)
         } catch (_: ActivityNotFoundException) {

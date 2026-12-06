@@ -3,6 +3,10 @@
 * New qbThrone icon: dot-matrix `qb` with an adaptive foreground, background and monochrome layer for themed icons
 * New `qb` icon for the status bar, notifications and the Quick Settings tile
 
+#### 2.1.2-qb.7
+
+* qWDTT account mode: VK cookies are copied from the app's WebView at the moment you press Connect, so the background carrier can refresh the session instead of asking you to sign in again
+
 #### 2.1.2-qb.6
 
 * qWDTT 1.5.0: native client rebuilt from the project's Go sources at tag v1.5.0
