@@ -6,6 +6,7 @@ import io.nekohasekai.sagernet.bg.proto.exitsThroughVpn
 import io.nekohasekai.sagernet.database.ProfileManager
 import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.ktx.readableMessage
+import io.nekohasekai.sagernet.outbound.types.ByeDpi
 import io.throneproj.mobile.Mobile
 import io.throneproj.mobile.TestRequest
 import io.throneproj.mobile.URLTestHandler
@@ -19,6 +20,23 @@ import java.util.concurrent.atomic.AtomicReference
  * marks inconclusive (the default interface was gone or replaced while it ran) is [ProxyEntity.LATENCY_INCONCLUSIVE].
  */
 internal class UrlTestRunner(session: TestSession) : LatencySweep(session) {
+
+    /**
+     * A ByeDPI profile has no SOCKS listener until it connects, so the core probe would time out.
+     * Measure it with a temporary ciadpi instead; chains, selectors and qWDTT stay on the core path.
+     */
+    override suspend fun run(profiles: List<ProxyEntity>) {
+        val carriers = ArrayList<ProxyEntity>()
+        val rest = ArrayList<ProxyEntity>()
+        for (profile in profiles) {
+            if (profile.outbound is ByeDpi) carriers.add(profile) else rest.add(profile)
+        }
+        for (profile in carriers) {
+            if (session.cancelled) break
+            session.reportUrl(listOf(CarrierUrlTest.test(profile, session.options.url, session.options.timeoutMs)))
+        }
+        if (rest.isNotEmpty()) super.run(rest)
+    }
 
     override fun start(probe: TestProbe, batch: List<ProxyEntity>, emit: (ProbeResult) -> Unit, done: () -> Unit) {
         val request = probe.request().apply {

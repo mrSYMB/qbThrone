@@ -159,13 +159,13 @@ class ByeDpi : Outbound("byedpi") {
     }
 
     /** The argv passed to ciadpi. The loopback listener is always ours. */
-    fun startArgs(context: Context): Array<String> =
+    fun startArgs(context: Context, portOverride: Int = serverPort): Array<String> =
         ByeDpiArgsBuilder.build(
             ByeDpiSettings(
                 mode = mode,
                 cmdArgs = args,
                 ip = "127.0.0.1",
-                port = serverPort,
+                port = portOverride,
                 maxConnections = maxConnections,
                 bufferSize = bufferSize,
                 defaultTtl = defaultTtl,

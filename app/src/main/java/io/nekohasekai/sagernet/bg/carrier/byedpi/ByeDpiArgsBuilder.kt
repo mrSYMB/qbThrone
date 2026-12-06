@@ -12,10 +12,40 @@ object ByeDpiArgsBuilder {
 
     fun fromCommand(command: String, fallbackIp: String, fallbackPort: Int): Array<String> {
         val blacklist = setOf("--help", "--version", "-h", "-v")
-        val tokens = shellSplit(command)
-            .dropWhile { !it.startsWith("-") }
-            .filterNot { it in blacklist }
+        val tokens = stripAddress(
+            shellSplit(command)
+                .dropWhile { !it.startsWith("-") }
+                .filterNot { it in blacklist },
+        )
         return withAddress(tokens, fallbackIp, fallbackPort)
+    }
+
+    /**
+     * The loopback listener belongs to the profile, not to the pasted strategy: a port or IP in
+     * the command would make ciadpi listen somewhere sing-box does not dial.
+     */
+    private fun stripAddress(tokens: List<String>): List<String> {
+        val result = ArrayList<String>(tokens.size)
+        var index = 0
+        while (index < tokens.size) {
+            val token = tokens[index]
+            when {
+                token == "--" -> {
+                    result.addAll(tokens.subList(index, tokens.size))
+                    break
+                }
+                token == "-i" || token == "-p" || token == "--ip" || token == "--port" ->
+                    index += if (index + 1 < tokens.size) 2 else 1
+                token.startsWith("--ip=") || token.startsWith("--port=") -> index++
+                token.startsWith("-i") && token.length > 2 -> index++
+                token.startsWith("-p") && token.length > 2 -> index++
+                else -> {
+                    result.add(token)
+                    index++
+                }
+            }
+        }
+        return result
     }
 
     private fun withAddress(tokens: List<String>, ip: String, port: Int): Array<String> {
