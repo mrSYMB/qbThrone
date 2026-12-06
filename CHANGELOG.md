@@ -3,6 +3,15 @@
 * New qbThrone icon: dot-matrix `qb` with an adaptive foreground, background and monochrome layer for themed icons
 * New `qb` icon for the status bar, notifications and the Quick Settings tile
 
+#### 2.1.2-qb.10
+
+* Latency test URL now matches Exclave's default: `https://www.google.com/generate_204`
+* ByeDPI: strategy test now accepts any HTTP response and checks that the body is complete, so CDN hosts returning 404 no longer count as failures; the engine gets 15 s to start and its stderr is included in the result
+* ByeDPI: a carrier port is checked before start; `127.0.0.1:1080 is already in use` is reported instead of a generic "exited before the tunnel was ready"
+* Native carriers are always kept outside the VPN; Per-app VPN in Proxy mode is rejected with a clear error instead of looping the carrier into itself
+* The status test now distinguishes a dead carrier from a strategy that breaks TLS: TCP to the test host works, but the URL fails at TLS/HTTP
+* Apply is disabled for strategies with zero successful checks
+
 #### 2.1.2-qb.9
 
 * Reverted the carrier-specific status bar test: the latency test is the same for every profile again
