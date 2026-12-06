@@ -3,6 +3,13 @@
 * New qbThrone icon: dot-matrix `qb` with an adaptive foreground, background and monochrome layer for themed icons
 * New `qb` icon for the status bar, notifications and the Quick Settings tile
 
+#### 2.1.2-qb.9
+
+* Reverted the carrier-specific status bar test: the latency test is the same for every profile again
+* ByeDPI: testing a profile no longer times out on `127.0.0.1` when the profile is not connected; the test starts a temporary ciadpi with the profile's strategy
+* ByeDPI: a port or IP inside the command line no longer overrides the profile's local SOCKS port, so sing-box and ciadpi always agree
+* qWDTT: SOCKS username and password are passed to the core when SOCKS authentication is enabled
+
 #### 2.1.2-qb.8
 
 * ByeByeDPI: ciadpi rebuilt with the upstream Android build flags; the local SOCKS listener no longer exits with `accept: Invalid argument`
