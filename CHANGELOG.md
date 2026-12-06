@@ -6,7 +6,6 @@
 #### 2.1.2-qb.8
 
 * ByeByeDPI: ciadpi rebuilt with the upstream Android build flags; the local SOCKS listener no longer exits with `accept: Invalid argument`
-* ByeDPI and qWDTT: the status bar test now measures a TCP connect through the carrier's SOCKS port, so a desync strategy no longer reports 400 or TLS errors for a working tunnel
 * Beta releases now include the updater manifest, so pre-releases install in-app too
 
 #### 2.1.2-qb.7

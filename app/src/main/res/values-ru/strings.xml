@@ -56,7 +56,6 @@
 <string name="connecting">Подключение…</string>
 <string name="connection_test_available">HTTPS: %d мс</string>
 <string name="connection_test_available_http">HTTP: %d мс</string>
-<string name="connection_test_available_carrier">TCP: %d мс</string>
 <string name="connection_test_clear_results">Очистить результаты теста</string>
 <string name="connection_test_error">Ошибка: %s</string>
 <string name="connection_test_refused">В соединении отказано</string>
