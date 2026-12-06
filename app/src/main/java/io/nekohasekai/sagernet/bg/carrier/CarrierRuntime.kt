@@ -8,7 +8,9 @@ import io.nekohasekai.sagernet.outbound.types.ByeDpi
 import io.nekohasekai.sagernet.outbound.types.Qwdtt
 import kotlinx.coroutines.runBlocking
 import java.io.File
+import java.io.IOException
 import java.net.InetSocketAddress
+import java.net.ServerSocket
 import java.net.Socket
 
 /**
@@ -61,21 +63,23 @@ object CarrierRuntime {
 
     private fun startByeDpi(spec: CarrierSpec, byedpi: ByeDpi, context: Context) {
         val port = byedpi.serverPort
+        ensurePortFree(spec, port, "ByeDPI")
         val args = byedpi.startArgs(context).drop(1).toTypedArray()
         val process = startProcess(context, "libciadpi.so", args, "ByeDPI")
         val reader = logReader(process, "ByeDPI")
         register(spec.label, port, process, reader)
         Logs.i("Carrier: starting ${spec.label} on 127.0.0.1:$port")
 
-        if (!waitForPort(port, 5_000)) {
-            error("${spec.label}: ByeDPI did not listen on 127.0.0.1:$port")
+        if (!waitForPort(port, 5_000, process)) {
+            error("${spec.label}: ByeDPI ${exitReason(process)} on 127.0.0.1:$port")
         }
         if (!process.isAlive) {
-            error("${spec.label}: ByeDPI exited before the tunnel was ready")
+            error("${spec.label}: ByeDPI exited before the tunnel was ready (code ${exitCode(process)})")
         }
     }
 
     private fun startQwdtt(spec: CarrierSpec, qwdtt: Qwdtt, context: Context) {
+        ensurePortFree(spec, qwdtt.socksPort, "qWDTT")
         val accountMode = qwdtt.vkAuthMode.equals("account", ignoreCase = true)
         var credsFile = qwdtt.vkCredsFile
         var hashes = qwdtt.vkHashes
@@ -100,12 +104,38 @@ object CarrierRuntime {
         register(spec.label, qwdtt.socksPort, process, reader)
         Logs.i("Carrier: starting ${spec.label} on 127.0.0.1:${qwdtt.socksPort}")
 
-        if (!waitForPort(qwdtt.socksPort, 30_000)) {
-            error("${spec.label}: qWDTT did not listen on 127.0.0.1:${qwdtt.socksPort}")
+        if (!waitForPort(qwdtt.socksPort, 30_000, process)) {
+            error("${spec.label}: qWDTT ${exitReason(process)} on 127.0.0.1:${qwdtt.socksPort}")
         }
         if (!process.isAlive) {
-            error("${spec.label}: qWDTT exited before the tunnel was ready")
+            error("${spec.label}: qWDTT exited before the tunnel was ready (code ${exitCode(process)})")
         }
+    }
+
+    private fun ensurePortFree(spec: CarrierSpec, port: Int, tag: String) {
+        if (port <= 0) error("${spec.label}: $tag has no local port")
+        val free = try {
+            ServerSocket().use { socket ->
+                socket.reuseAddress = true
+                socket.bind(InetSocketAddress("127.0.0.1", port))
+            }
+            true
+        } catch (_: IOException) {
+            false
+        }
+        if (!free) {
+            error(
+                "${spec.label}: 127.0.0.1:$port is already in use; " +
+                    "stop the app using it or change the profile's local port",
+            )
+        }
+    }
+
+    private fun exitCode(process: Process): Int? = runCatching { process.exitValue() }.getOrNull()
+
+    private fun exitReason(process: Process): String {
+        val code = exitCode(process)
+        return if (code != null) "exited (code $code)" else "did not listen"
     }
 
     private fun startProcess(
@@ -126,7 +156,13 @@ object CarrierRuntime {
     private fun logReader(process: Process, tag: String): Thread = Thread({
         try {
             process.inputStream.bufferedReader().useLines { lines ->
-                lines.forEach { Logs.d("$tag: $it") }
+                lines.forEach { line ->
+                    if (line.contains("error", true) || line.contains("invalid", true) || line.contains("failed", true)) {
+                        Logs.w("$tag: $line")
+                    } else {
+                        Logs.d("$tag: $line")
+                    }
+                }
             }
         } catch (_: Throwable) {
             // process closed
@@ -159,6 +195,10 @@ object CarrierRuntime {
         }
     }
 
+    /** Whether any native carrier is supposed to be listening right now. */
+    @Synchronized
+    fun hasCarriers(): Boolean = running.isNotEmpty()
+
     @Synchronized
     fun stop() {
         active = false
@@ -182,9 +222,10 @@ object CarrierRuntime {
         carrier.logReader.join(1_000)
     }
 
-    private fun waitForPort(port: Int, timeoutMs: Long): Boolean {
+    private fun waitForPort(port: Int, timeoutMs: Long, process: Process? = null): Boolean {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {
+            if (process != null && !process.isAlive) return false
             try {
                 Socket().use { socket ->
                     socket.connect(InetSocketAddress("127.0.0.1", port), 250)

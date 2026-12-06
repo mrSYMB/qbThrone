@@ -230,7 +230,7 @@ class ByeDpiTestActivity : ThemedActivity(R.layout.activity_byedpi_test) {
                 progressLayout.visibility = View.GONE
             }
 
-            apply.isEnabled = true
+            apply.isEnabled = item.completed && item.success > 0
             apply.text = if (item.command.trim() == appliedCommand) "Applied" else "Apply"
             apply.setOnClickListener {
                 applyToProfile(item.command)

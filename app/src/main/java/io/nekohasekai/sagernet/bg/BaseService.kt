@@ -16,6 +16,7 @@ import io.nekohasekai.sagernet.aidl.ISagerNetServiceCallback
 import io.nekohasekai.sagernet.aidl.LiveStatsBatch
 import io.nekohasekai.sagernet.appwidget.Widgets
 import io.nekohasekai.sagernet.bg.autoselector.AutoSelectorRuntime
+import io.nekohasekai.sagernet.bg.carrier.CarrierDiagnostics
 import io.nekohasekai.sagernet.bg.proto.DeferredRuleSets
 import io.nekohasekai.sagernet.bg.proto.LocalDnsFailedException
 import io.nekohasekai.sagernet.bg.proto.ProxyInstance
@@ -251,7 +252,8 @@ class BaseService {
                     )
                 }
             } catch (e: Exception) {
-                error(Protocols.genFriendlyMsg(e.readableMessage))
+                val detail = CarrierDiagnostics.describe(proxy.profile, DataStore.testUrl, DataStore.urlTestTimeoutMs)
+                error(Protocols.genFriendlyMsg(e.readableMessage) + (detail?.let { " ($it)" } ?: ""))
             }
         }
 

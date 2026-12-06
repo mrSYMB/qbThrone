@@ -30,6 +30,12 @@ data class CarrierSpec(
  */
 object CarrierPlan {
 
+    /** The profile itself when it is one carrier (not a chain): its loopback SOCKS is the running exit. */
+    fun directCarrier(profile: ProxyEntity): CarrierSpec? = when (val outbound = profile.outbound) {
+        is ByeDpi, is Qwdtt -> CarrierSpec(profile.id, profile.name.orEmpty(), outbound)
+        else -> null
+    }
+
     fun collect(profile: ProxyEntity): List<CarrierSpec> {
         val specs = LinkedHashMap<Long, CarrierSpec>()
         val seen = HashSet<Long>()
