@@ -17,13 +17,13 @@
     },
     "qwdtt": {
       "source": "https://github.com/SpaceNeuroX/proxy-turn-vk-android",
-      "tag": "v1.5.0",
-      "commit": "3c5ccb6ae0e80c04a81c5177e4e2d8eb0d4cc649",
+      "tag": "v1.5.1",
+      "commit": "81179e5476d5a761872479383e82a7404f64beb0",
       "license": "GPL-3.0",
       "build": "go_client: GOOS=android GOARCH=arm64/amd64 CGO_ENABLED=1, NDK r28b clang 21, go1.27.4, PIE executable",
       "files": {
-        "arm64-v8a/libclient.so": "afca6a212060a9d2ec7e3aae586796e68f6ebe83dc6fe4c9d059836f342fa38c",
-        "x86_64/libclient.so": "f670555e8b7ecc9735a02a2f8003c1c1e678ae99705919592f55070e4343b066"
+        "arm64-v8a/libclient.so": "d2e56010b38a825305f267dee2223c794ff7c9d0273a95b1ddce53742450cac2",
+        "x86_64/libclient.so": "dd2d83c1f274cb273c000934cc9e80f1de0e741d759b1c729385d586cbe0f95f"
       }
     },
     "thronecore": {
