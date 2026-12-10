@@ -3,16 +3,16 @@
   "artifacts": {
     "byedpi": {
       "source": "https://github.com/romanvht/ByeByeDPI",
-      "tag": "v.1.8.2",
-      "commit": "96a3c1ff555043d915af814aa4f0e9a572c89aba",
+      "tag": "v.1.8.3",
+      "commit": "0815998d9ed00b9a4e44fde3642a7110b166d8fe",
       "license": "GPL-3.0",
       "build": "ByeByeDPI app/src/main/cpp (libbyedpi) and its ciadpi sources, Android NDK r28b, arm64-v8a and x86_64",
       "note": "libciadpi.so is rebuilt from the pinned tag; libbyedpi.so is the legacy JNI wrapper and is not rebuilt",
       "files": {
         "arm64-v8a/libbyedpi.so": "05ead3dbf7212d79864b4160777264d48095e50e437758f3f0e402b29068cb23",
-        "arm64-v8a/libciadpi.so": "1de80b744beb0e84ccafacdebd8127457803057c8d5c5ed39ac8991a3edbf393",
+        "arm64-v8a/libciadpi.so": "ef0235d6c600e3e748b5291cfd052bc7edc026a253ae4ea1b885eba07c06ee7c",
         "x86_64/libbyedpi.so": "c9c6b123fb4f26f32512d1c6e202ddaf597565b8aef46618ae2f64860b81af99",
-        "x86_64/libciadpi.so": "57a11d20f41626e0d3e3d7d5784235bc1a9fe2e3713e6e4189c16f4194194dab"
+        "x86_64/libciadpi.so": "d1620cadee425065b1ce583c4273373fda329593c1716da9c587b8b0a7087485"
       }
     },
     "qwdtt": {
