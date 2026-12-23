@@ -167,9 +167,12 @@ class VpnService : BaseVpnService(),
         // Native carriers cannot call VpnService.protect, so their sockets must stay outside the tun even then.
         val nativeCarriers = CarrierRuntime.hasCarriers()
         val keepSelf = DataStore.mixedInboundDisabled && !nativeCarriers
-        val includePackage = options.getIncludePackage().toList()
-        if (nativeCarriers && includePackage.isNotEmpty()) {
-            error("ByeDPI/qWDTT cannot run with Per-app VPN in Proxy mode; use Bypass or disable per-app filtering")
+        val rawIncludePackage = options.getIncludePackage().toList()
+        // In Proxy (allow-list) mode, keeping this package out of the allow-list automatically
+        // excludes native carrier sockets from the TUN without mixing allow/disallow calls.
+        val includePackage = if (nativeCarriers) rawIncludePackage.filter { it != packageName } else rawIncludePackage
+        if (nativeCarriers && rawIncludePackage.isNotEmpty() && includePackage.isEmpty()) {
+            error("ByeDPI/qWDTT cannot route this app itself through the VPN; select other apps in Per-app VPN")
         }
         if (includePackage.isNotEmpty()) {
             val added = includePackage.count {
@@ -181,7 +184,14 @@ class VpnService : BaseVpnService(),
                 }
             }
             // None of the chosen apps is installed: an empty allow list would capture every app instead of none.
-            if (added == 0 || keepSelf) builder.addAllowedApplication(packageName)
+            if (added == 0) {
+                if (nativeCarriers) {
+                    error("None of the apps selected in Per-app VPN are installed")
+                }
+                builder.addAllowedApplication(packageName)
+            } else if (keepSelf) {
+                builder.addAllowedApplication(packageName)
+            }
         }
         val excludePackage = options.getExcludePackage()
         if (excludePackage.hasNext()) {
@@ -196,7 +206,7 @@ class VpnService : BaseVpnService(),
         // Native carriers (qWDTT, ByeDPI) open their own sockets inside this
         // app. They cannot use VpnService.protect, so keep our UID outside the
         // tun; the sing-box core protects its own sockets.
-        if (nativeCarriers || (!keepSelf && includePackage.isEmpty())) {
+        if (includePackage.isEmpty() && (nativeCarriers || !keepSelf)) {
             try {
                 builder.addDisallowedApplication(packageName)
             } catch (_: PackageManager.NameNotFoundException) {
@@ -236,6 +246,7 @@ class VpnService : BaseVpnService(),
     override fun onRevoke() = stopRunner()
 
     override fun onDestroy() {
+        CarrierRuntime.stopAsync()
         DataStore.vpnService = null
         super.onDestroy()
         data.binder.close()

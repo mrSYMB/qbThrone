@@ -121,19 +121,49 @@ class RouteProfile {
 
     fun proxySites(): List<String> = sites(OutboundIds.PROXY)
 
-    /** A direct or proxy route rule that applies only on some networks: its [RouteRule.networkConditions] and sites. */
-    class ConditionalSites(val outbound: Long, val conditions: JsonObject, val sites: List<String>)
+    /** Unconditional sites routed to any profile id in [ids] (for example, local ByeDPI rules). */
+    fun sitesForOutboundIds(ids: Set<Long>): List<String> {
+        if (ids.isEmpty()) return emptyList()
+        val out = ArrayList<String>()
+        for (rule in rules) {
+            if (rule.outbound_id !in ids || rule.action != "route" || !unconditional(rule)) continue
+            out.addAll(ruleSites(rule))
+        }
+        return out
+    }
 
-    /** The direct and proxy route rules that apply only on some networks, in rule order, for DNS rules that follow them. */
-    fun conditionalSites(): List<ConditionalSites> {
+    /** Network-conditional sites routed to any profile id in [ids]. */
+    fun conditionalSitesForOutboundIds(ids: Set<Long>): List<ConditionalSites> {
+        if (ids.isEmpty()) return emptyList()
         val out = ArrayList<ConditionalSites>()
         for (rule in rules) {
-            if (rule.outbound_id != OutboundIds.DIRECT && rule.outbound_id != OutboundIds.PROXY) continue
+            if (rule.outbound_id !in ids) continue
             if (rule.action != "route" || rule.invert || rule.matchesByApp()) continue
             val conditions = rule.networkConditions()
             if (conditions.isEmpty()) continue
             val sites = ruleSites(rule)
             if (sites.isNotEmpty()) out.add(ConditionalSites(rule.outbound_id, conditions, sites))
+        }
+        return out
+    }
+
+    /** A direct or proxy route rule that applies only on some networks: its [RouteRule.networkConditions] and sites. */
+    class ConditionalSites(val outbound: Long, val conditions: JsonObject, val sites: List<String>)
+
+    /** The direct, proxy and [extraDirectIds] route rules that apply only on some networks, in rule order. */
+    fun conditionalSites(extraDirectIds: Set<Long> = emptySet()): List<ConditionalSites> {
+        val out = ArrayList<ConditionalSites>()
+        for (rule in rules) {
+            val isDirect = rule.outbound_id == OutboundIds.DIRECT || rule.outbound_id in extraDirectIds
+            if (!isDirect && rule.outbound_id != OutboundIds.PROXY) continue
+            if (rule.action != "route" || rule.invert || rule.matchesByApp()) continue
+            val conditions = rule.networkConditions()
+            if (conditions.isEmpty()) continue
+            val sites = ruleSites(rule)
+            if (sites.isNotEmpty()) {
+                val target = if (isDirect) OutboundIds.DIRECT else OutboundIds.PROXY
+                out.add(ConditionalSites(target, conditions, sites))
+            }
         }
         return out
     }

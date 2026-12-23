@@ -6,12 +6,9 @@
       "tag": "v.1.8.3",
       "commit": "0815998d9ed00b9a4e44fde3642a7110b166d8fe",
       "license": "GPL-3.0",
-      "build": "ByeByeDPI app/src/main/cpp (libbyedpi) and its ciadpi sources, Android NDK r28b, arm64-v8a and x86_64",
-      "note": "libciadpi.so is rebuilt from the pinned tag; libbyedpi.so is the legacy JNI wrapper and is not rebuilt",
+      "build": "ByeByeDPI app/src/main/cpp/byedpi (ciadpi PIE executable), Android NDK r28c, arm64-v8a and x86_64",
       "files": {
-        "arm64-v8a/libbyedpi.so": "05ead3dbf7212d79864b4160777264d48095e50e437758f3f0e402b29068cb23",
         "arm64-v8a/libciadpi.so": "ef0235d6c600e3e748b5291cfd052bc7edc026a253ae4ea1b885eba07c06ee7c",
-        "x86_64/libbyedpi.so": "c9c6b123fb4f26f32512d1c6e202ddaf597565b8aef46618ae2f64860b81af99",
         "x86_64/libciadpi.so": "d1620cadee425065b1ce583c4273373fda329593c1716da9c587b8b0a7087485"
       }
     },
@@ -20,7 +17,7 @@
       "tag": "v1.5.1",
       "commit": "81179e5476d5a761872479383e82a7404f64beb0",
       "license": "GPL-3.0",
-      "build": "go_client: GOOS=android GOARCH=arm64/amd64 CGO_ENABLED=1, NDK r28b clang 21, go1.27.4, PIE executable",
+      "build": "go_client: GOOS=android GOARCH=arm64/amd64 CGO_ENABLED=1, NDK r28c clang 21, go1.27.4, PIE executable",
       "files": {
         "arm64-v8a/libclient.so": "d2e56010b38a825305f267dee2223c794ff7c9d0273a95b1ddce53742450cac2",
         "x86_64/libclient.so": "dd2d83c1f274cb273c000934cc9e80f1de0e741d759b1c729385d586cbe0f95f"

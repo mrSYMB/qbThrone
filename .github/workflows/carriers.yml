@@ -6,7 +6,11 @@ on:
       ref:
         description: qWDTT tag or commit in SpaceNeuroX/proxy-turn-vk-android
         required: true
-        default: v1.5.0
+        default: v1.5.1
+      byedpi_ref:
+        description: ByeByeDPI tag in romanvht/ByeByeDPI
+        required: true
+        default: v.1.8.3
 
 permissions:
   contents: read
@@ -62,4 +66,50 @@ jobs:
           path: |
             ${{ runner.temp }}/qwdtt/go_client/libclient.so
             ${{ runner.temp }}/qwdtt/go_client/libclient.sha256
+          if-no-files-found: error
+
+  byedpi:
+    name: ByeDPI ${{ matrix.abi }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, x86_64]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install NDK
+        run: |
+          echo y | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358'
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+
+      - name: Build libciadpi.so
+        run: |
+          set -euo pipefail
+          SRC="$RUNNER_TEMP/byedpi"
+          git clone -q --recursive --depth 1 --branch "${{ inputs.byedpi_ref }}" \
+            https://github.com/romanvht/ByeByeDPI "$SRC"
+          cd "$SRC/app/src/main/cpp/byedpi"
+          case "${{ matrix.abi }}" in
+            arm64-v8a) cc=aarch64-linux-android21-clang ;;
+            x86_64)    cc=x86_64-linux-android21-clang ;;
+          esac
+          "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/$cc" \
+            -D_DEFAULT_SOURCE -DANDROID_APP "-DPKGNAME=io/github/romanvht/byedpi/core" \
+            -I. -std=c99 -O3 -Wall -Wno-unused -Wextra -Wno-unused-parameter -pedantic \
+            -c packets.c main.c conev.c proxy.c desync.c mpool.c extend.c
+          "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/$cc" -pie \
+            -Wl,-z,max-page-size=16384 \
+            -o libciadpi.so packets.o main.o conev.o proxy.o desync.o mpool.o extend.o -llog
+          sha256sum libciadpi.so | tee libciadpi.sha256
+
+      - name: Upload binary and checksum
+        uses: actions/upload-artifact@v7
+        with:
+          name: byedpi-${{ matrix.abi }}
+          path: |
+            ${{ runner.temp }}/byedpi/app/src/main/cpp/byedpi/libciadpi.so
+            ${{ runner.temp }}/byedpi/app/src/main/cpp/byedpi/libciadpi.sha256
           if-no-files-found: error

@@ -9,7 +9,9 @@ import io.nekohasekai.sagernet.outbound.json.JsonArray
 import io.nekohasekai.sagernet.outbound.json.JsonObject
 import io.nekohasekai.sagernet.outbound.json.jsonObjectOf
 import io.nekohasekai.sagernet.outbound.types.AutoSelector
+import io.nekohasekai.sagernet.outbound.types.ByeDpi
 import io.nekohasekai.sagernet.outbound.types.Custom
+import io.nekohasekai.sagernet.outbound.types.Qwdtt
 import io.nekohasekai.sagernet.outbound.types.Socks
 
 /** ChainBuildRequest (generate.cpp:1413-1428). */
@@ -461,6 +463,34 @@ internal class ChainBuilder(
             }
             val obj = result.json
             obj["tag"] = tag
+            if (hop.outbound is ByeDpi) {
+                state.hasByeDpi = true
+                if (tag == Tags.PROXY) state.proxyIsByeDpi = true
+            }
+            if (!state.forTest && hop.id > 0L && (hop.outbound is ByeDpi || hop.outbound is Qwdtt)) {
+                val assigned = state.carrierPorts[hop.id] ?: run {
+                    val configured = when (val carrier = hop.outbound) {
+                        is ByeDpi -> carrier.serverPort
+                        is Qwdtt -> carrier.socksPort
+                        else -> 0
+                    }
+                    val chosen = if (configured in 1..65535 &&
+                        configured !in state.carrierPorts.values &&
+                        configured !in state.ports.ports
+                    ) {
+                        configured
+                    } else {
+                        state.ports.reserve(1, "127.0.0.1")[0]
+                    }
+                    if (chosen <= 0) {
+                        state.error = "Could not reserve a local port for ${hop.outbound.displayType()}"
+                        return
+                    }
+                    state.carrierPorts[hop.id] = chosen
+                    chosen
+                }
+                obj["server_port"] = assigned
+            }
             state.collectEchQueryName(hop.outbound)
             state.collectDnsTunnelDomains(hop.outbound)
             // Realm reads its STUN resolver off this key only; without it the hosts go through DNS rules (:1356-1358).

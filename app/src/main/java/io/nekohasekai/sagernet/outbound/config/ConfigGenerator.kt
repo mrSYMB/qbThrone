@@ -11,6 +11,7 @@ import io.nekohasekai.sagernet.outbound.json.JsonObject
 import io.nekohasekai.sagernet.outbound.json.JsonValues
 import io.nekohasekai.sagernet.outbound.json.jsonObjectOf
 import io.nekohasekai.sagernet.outbound.types.AutoSelector
+import io.nekohasekai.sagernet.outbound.types.ByeDpi
 import io.nekohasekai.sagernet.outbound.types.Chain
 import io.nekohasekai.sagernet.route.OutboundIds
 import io.nekohasekai.sagernet.route.RouteProfile
@@ -134,6 +135,7 @@ class ConfigGenerator @JvmOverloads constructor(
             autoSelector = state.autoSelector,
             routeRuleOrigins = ArrayList(state.routeRuleOrigins),
             outboundNames = outboundNames(state, profile),
+            carrierPorts = LinkedHashMap(state.carrierPorts),
         )
     }
 
@@ -259,14 +261,17 @@ class ConfigGenerator @JvmOverloads constructor(
         if (state.failed) return
 
         if (settings.enableDnsRouting) {
-            val directSites = route.directSites()
+            val byeDpiRouteIds = route.usedOutboundIds()
+                .filter { it > 0L && reads.get(it) is ByeDpi }
+                .toSet()
+            val directSites = route.directSites() + route.sitesForOutboundIds(byeDpiRouteIds)
             parseDomainSelectors(directSites, pre.directDns)
             pre.needDirectDnsRules = directSites.isNotEmpty()
             // With a direct final DNS these need an explicit remote-DNS carve-out.
             val proxySites = route.proxySites()
             parseDomainSelectors(proxySites, pre.proxyDns)
             pre.needProxyDnsRules = proxySites.isNotEmpty()
-            for (entry in route.conditionalSites()) {
+            for (entry in route.conditionalSites(byeDpiRouteIds)) {
                 val selectors = DomainSelectors()
                 parseDomainSelectors(entry.sites, selectors)
                 val server = if (entry.outbound == OutboundIds.DIRECT) Tags.DNS_DIRECT else Tags.DNS_REMOTE
@@ -1160,7 +1165,8 @@ class ConfigGenerator @JvmOverloads constructor(
                 }
                 remoteDnsObj["tag"] = remoteTags[i]
                 remoteDnsObj["domain_resolver"] = Tags.DNS_LOCAL
-                remoteDnsObj["detour"] = Tags.PROXY
+                // Direct ByeDPI mangles packets (OOB/split/fake); never send DoH/DoT through it.
+                if (!state.proxyIsByeDpi) remoteDnsObj["detour"] = Tags.PROXY
                 servers.add(remoteDnsObj)
             }
         }
@@ -1415,6 +1421,13 @@ class ConfigGenerator @JvmOverloads constructor(
         if (settings.resolveDomainStrategy.isNotEmpty()) {
             append(
                 jsonObjectOf("inbound" to JsonArray.of(Tags.MIXED_IN, Tags.TUN_IN), "action" to "resolve", "strategy" to settings.resolveDomainStrategy),
+                RouteRuleOriginKind.RESOLVE,
+            )
+        } else if (!state.forTest && state.hasByeDpi) {
+            // Single-threaded ciadpi blocks all streams on getaddrinfo() and bypasses sing-box DNS
+            // when handed SOCKS5 domain targets (ATYP=3). Resolve domains in sing-box first.
+            append(
+                jsonObjectOf("inbound" to JsonArray.of(Tags.MIXED_IN, Tags.TUN_IN), "action" to "resolve"),
                 RouteRuleOriginKind.RESOLVE,
             )
         }

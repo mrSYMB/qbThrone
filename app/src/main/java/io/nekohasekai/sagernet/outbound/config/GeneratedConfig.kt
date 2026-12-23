@@ -40,6 +40,8 @@ class GeneratedConfig(
     @JvmField val routeRuleOrigins: List<RouteRuleOrigin> = emptyList(),
     /** Outbound tag -> the display name of the profile it stands for (`outboundNames`, generate.h); started configs only. */
     @JvmField val outboundNames: Map<String, String> = emptyMap(),
+    /** Native carrier profile id -> loopback SOCKS port leased/assigned for this config; started configs only. */
+    @JvmField val carrierPorts: Map<Long, Int> = emptyMap(),
 ) {
     val ok: Boolean get() = error == null
 

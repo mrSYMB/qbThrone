@@ -30,17 +30,23 @@
             app:summary="One ciadpi strategy, for example: -o1 -a1 -r-5+se"
             app:useSimpleSummaryProvider="true" />
 
+        <SwitchPreference
+            app:key="disableUdp"
+            app:title="Block UDP / QUIC (TCP only)"
+            app:summary="Send only TCP through ByeDPI; prevents QUIC hangs on blocked UDP:443"
+            app:defaultValue="false" />
+
+        <EditTextPreference
+            app:key="maxConnections"
+            app:title="Max connections"
+            app:defaultValue="2048"
+            app:useSimpleSummaryProvider="true" />
+
     </PreferenceCategory>
 
     <PreferenceCategory
         app:key="ui_options"
         app:title="UI desync settings">
-
-        <EditTextPreference
-            app:key="maxConnections"
-            app:title="Max connections"
-            app:defaultValue="512"
-            app:useSimpleSummaryProvider="true" />
 
         <EditTextPreference
             app:key="bufferSize"
@@ -56,7 +62,8 @@
 
         <SwitchPreference
             app:key="noDomain"
-            app:title="Do not desync domains" />
+            app:title="Deny domain resolving (-N)"
+            app:summary="Reject SOCKS5 domain requests inside ciadpi (sing-box resolves domains beforehand)" />
 
         <SwitchPreference
             app:key="desyncHttp"

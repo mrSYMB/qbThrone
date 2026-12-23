@@ -3,6 +3,8 @@ package io.nekohasekai.sagernet.ui.carrier
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.Menu
@@ -16,7 +18,9 @@ import android.widget.Toast
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.nekohasekai.sagernet.R
+import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.bg.carrier.byedpi.ByeDpiSiteResult
 import io.nekohasekai.sagernet.bg.carrier.byedpi.ByeDpiStrategyResult
 import io.nekohasekai.sagernet.bg.carrier.byedpi.ByeDpiTestProgress
@@ -27,8 +31,11 @@ import io.nekohasekai.sagernet.database.SagerDatabase
 import io.nekohasekai.sagernet.outbound.types.ByeDpi
 import io.nekohasekai.sagernet.ui.ThemedActivity
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class ByeDpiTestActivity : ThemedActivity(R.layout.activity_byedpi_test) {
 
@@ -36,7 +43,8 @@ class ByeDpiTestActivity : ThemedActivity(R.layout.activity_byedpi_test) {
     private lateinit var start: Button
     private lateinit var adapter: StrategyAdapter
     private var job: Job? = null
-    private var appliedCommand: String? = null
+    private var testGen: Int = 0
+    @Volatile private var appliedCommand: String? = null
     private var profileId: Long = -1L
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -51,20 +59,21 @@ class ByeDpiTestActivity : ThemedActivity(R.layout.activity_byedpi_test) {
         start = findViewById(R.id.test_start)
         adapter = StrategyAdapter()
         profileId = intent.getLongExtra(EXTRA_PROFILE_ID, -1L)
-        val outbound = if (profileId > 0L) {
-            SagerDatabase.proxyDao.getById(profileId)?.outbound as? ByeDpi
-        } else {
-            null
-        }
-        if (outbound?.mode.equals("cmd", ignoreCase = true)) {
-            appliedCommand = outbound?.args?.trim()
+        if (profileId > 0L) {
+            lifecycleScope.launch(Dispatchers.IO) {
+                val outbound = SagerDatabase.proxyDao.getById(profileId)?.outbound as? ByeDpi
+                if (outbound?.mode.equals("cmd", ignoreCase = true)) {
+                    appliedCommand = outbound?.args?.trim()
+                    withContext(Dispatchers.Main) { adapter.notifyDataSetChanged() }
+                }
+            }
         }
         findViewById<RecyclerView>(R.id.test_list).apply {
             layoutManager = LinearLayoutManager(this@ByeDpiTestActivity)
             adapter = this@ByeDpiTestActivity.adapter
         }
         start.setOnClickListener {
-            if (job == null) startTest() else stopTest()
+            if (job == null) confirmAndStartTest() else stopTest()
         }
     }
 
@@ -94,37 +103,70 @@ class ByeDpiTestActivity : ThemedActivity(R.layout.activity_byedpi_test) {
         return super.onOptionsItemSelected(item)
     }
 
+    private fun isAnyVpnActive(): Boolean {
+        if (DataStore.serviceState.started) return true
+        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
+        val active = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(active) ?: return false
+        return caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+    }
+
+    private fun confirmAndStartTest() {
+        if (!isAnyVpnActive()) {
+            startTest()
+            return
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle("VPN is active")
+            .setMessage("Strategy test results collected while a VPN is connected may be misleading. Disconnect the VPN first for accurate results.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Run anyway") { _, _ -> startTest() }
+            .show()
+    }
+
     private fun startTest() {
+        if (job != null) return
+        val gen = ++testGen
         start.isEnabled = false
         status.text = "Testing…"
         job = lifecycleScope.launch {
             try {
                 val results = ByeDpiTestRunner.run(this@ByeDpiTestActivity) { progress ->
-                    runOnUiThread { showProgress(progress) }
+                    runOnUiThread {
+                        if (gen == testGen && job?.isActive == true) showProgress(progress)
+                    }
                 }
-                status.text = "Test complete"
-                adapter.submit(results, running = false)
+                if (gen == testGen) {
+                    status.text = "Test complete"
+                    adapter.submit(results, running = false)
+                }
             } catch (error: Throwable) {
-                status.text = if (error is CancellationException) {
-                    "Stopped"
-                } else {
-                    "Failed: ${error.message ?: error::class.java.simpleName}"
+                if (gen == testGen) {
+                    adapter.markStopped()
+                    status.text = if (error is CancellationException) {
+                        "Stopped"
+                    } else {
+                        "Failed: ${error.message ?: error::class.java.simpleName}"
+                    }
                 }
             } finally {
-                job = null
-                start.isEnabled = true
-                start.text = "START TEST"
+                if (gen == testGen) {
+                    job = null
+                    start.isEnabled = true
+                    start.text = "START TEST"
+                }
             }
         }
         start.text = "STOP"
-        start.postDelayed({ start.isEnabled = true }, 1_000)
+        start.postDelayed({ if (gen == testGen && job?.isActive == true) start.isEnabled = true }, 500)
     }
 
     private fun stopTest() {
-        job?.cancel()
-        job = null
-        start.text = "START TEST"
-        status.text = "Stopped"
+        val current = job ?: return
+        start.isEnabled = false
+        start.text = "STOPPING…"
+        status.text = "Stopping…"
+        current.cancel()
     }
 
     private fun showProgress(progress: ByeDpiTestProgress) {
@@ -156,16 +198,18 @@ class ByeDpiTestActivity : ThemedActivity(R.layout.activity_byedpi_test) {
 
     private inner class StrategyAdapter : RecyclerView.Adapter<StrategyHolder>() {
         private val items = mutableListOf<ByeDpiStrategyResult>()
+        private val expandedCommands = HashSet<String>()
         private var running = false
 
         fun submit(results: List<ByeDpiStrategyResult>, running: Boolean, current: Int = 0) {
             this.running = running
             items.clear()
+            val prepared = results.map { it.copy(isExpanded = it.command in expandedCommands) }
             items.addAll(
                 if (running) {
-                    results
+                    prepared
                 } else {
-                    results.sortedWith(
+                    prepared.sortedWith(
                         compareByDescending<ByeDpiStrategyResult> { it.completed }
                             .thenByDescending { it.percent }
                             .thenByDescending { it.success },
@@ -175,10 +219,31 @@ class ByeDpiTestActivity : ThemedActivity(R.layout.activity_byedpi_test) {
             notifyDataSetChanged()
         }
 
+        fun markStopped() {
+            running = false
+            val sorted = items.sortedWith(
+                compareByDescending<ByeDpiStrategyResult> { it.completed }
+                    .thenByDescending { it.percent }
+                    .thenByDescending { it.success },
+            )
+            items.clear()
+            items.addAll(sorted)
+            notifyDataSetChanged()
+        }
+
+        fun toggleExpanded(command: String, position: Int) {
+            if (!expandedCommands.add(command)) expandedCommands.remove(command)
+            if (position in items.indices) {
+                items[position].isExpanded = command in expandedCommands
+                notifyItemChanged(position)
+            }
+        }
+
         fun completedLog(): String {
             val builder = StringBuilder()
             for (strategy in items.filter { it.completed }) {
                 builder.appendLine(strategy.command)
+                if (strategy.error.isNotBlank()) builder.appendLine("ERROR: ${strategy.error}")
                 builder.appendLine()
                 for (site in strategy.siteResults) {
                     builder.appendLine("${site.site} - ${site.success}/${site.total}")
@@ -202,6 +267,7 @@ class ByeDpiTestActivity : ThemedActivity(R.layout.activity_byedpi_test) {
 
     private inner class StrategyHolder(view: View) : RecyclerView.ViewHolder(view) {
         private val command: TextView = view.findViewById(R.id.strategy_command)
+        private val errorText: TextView = view.findViewById(R.id.strategy_error)
         private val progressLayout: View = view.findViewById(R.id.strategy_progress_layout)
         private val progressBar: android.widget.ProgressBar = view.findViewById(R.id.strategy_progress)
         private val result: TextView = view.findViewById(R.id.strategy_result)
@@ -215,6 +281,13 @@ class ByeDpiTestActivity : ThemedActivity(R.layout.activity_byedpi_test) {
             command.text = item.command
             command.setOnClickListener {
                 showCommandMenu(item.command)
+            }
+
+            if (item.error.isNotBlank()) {
+                errorText.visibility = View.VISIBLE
+                errorText.text = item.error
+            } else {
+                errorText.visibility = View.GONE
             }
 
             if (item.total > 0) {
@@ -246,8 +319,7 @@ class ByeDpiTestActivity : ThemedActivity(R.layout.activity_byedpi_test) {
                     sites.adapter = SiteAdapter(item.siteResults)
                 }
                 expandRow.setOnClickListener {
-                    item.isExpanded = !item.isExpanded
-                    adapter.notifyItemChanged(bindingAdapterPosition)
+                    adapter.toggleExpanded(item.command, bindingAdapterPosition)
                 }
             } else {
                 expandRow.visibility = View.GONE
@@ -257,26 +329,44 @@ class ByeDpiTestActivity : ThemedActivity(R.layout.activity_byedpi_test) {
     }
 
     private fun applyToProfile(command: String) {
-        val entity = if (profileId > 0L) SagerDatabase.proxyDao.getById(profileId) else null
-        val outbound = entity?.outbound as? ByeDpi
-        if (entity == null || outbound == null) {
+        val targetId = profileId
+        if (targetId <= 0L) {
             Toast.makeText(this, "Open the test from a saved ByeDPI profile", Toast.LENGTH_LONG).show()
             return
         }
-        outbound.mode = "cmd"
-        outbound.args = command
-        entity.putOutbound(outbound)
-        lifecycleScope.launch { ProfileManager.updateOutbound(entity) }
-        DataStore.profileCacheStore.putString("mode", "cmd")
-        DataStore.profileCacheStore.putString("args", command)
-        appliedCommand = command.trim()
-        adapter.notifyDataSetChanged()
-        Toast.makeText(this, "Applied to this profile. Reconnect the VPN.", Toast.LENGTH_LONG).show()
+        lifecycleScope.launch {
+            val saved = withContext(Dispatchers.IO + NonCancellable) {
+                val entity = SagerDatabase.proxyDao.getById(targetId) ?: return@withContext false
+                val outbound = entity.outbound as? ByeDpi ?: return@withContext false
+                outbound.mode = "cmd"
+                outbound.args = command
+                entity.putOutbound(outbound)
+                ProfileManager.updateOutbound(entity)
+                true
+            }
+            if (!saved) {
+                Toast.makeText(this@ByeDpiTestActivity, "Open the test from a saved ByeDPI profile", Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            DataStore.profileCacheStore.putString("mode", "cmd")
+            DataStore.profileCacheStore.putString("args", command)
+            setResult(RESULT_OK)
+            appliedCommand = command.trim()
+            adapter.notifyDataSetChanged()
+            val runningWithProfile = DataStore.serviceState.connected &&
+                targetId.toString() in DataStore.runningProfiles
+            if (runningWithProfile) {
+                SagerNet.reloadService()
+                Toast.makeText(this@ByeDpiTestActivity, "Applied and reloading VPN…", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(this@ByeDpiTestActivity, "Applied to this profile.", Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     private fun showCommandMenu(command: String) {
         val items = arrayOf("Apply", "Copy")
-        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+        MaterialAlertDialogBuilder(this)
             .setTitle("Strategy")
             .setItems(items) { _, which ->
                 when (which) {

@@ -19,9 +19,10 @@ class ByeDpiSettingsActivity : BindingSettingsActivity<ByeDpi>() {
 
     private val testLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
-    ) {
-        // The tester may have written a new strategy into the profile.
-        recreate()
+    ) { result ->
+        if (result.resultCode == RESULT_OK) {
+            recreate()
+        }
     }
 
     init {
@@ -30,6 +31,7 @@ class ByeDpiSettingsActivity : BindingSettingsActivity<ByeDpi>() {
         pbm.text("mode")
         pbm.text("args")
         pbm.int("maxConnections")
+        pbm.bool("disableUdp")
         pbm.int("bufferSize")
         pbm.int("defaultTtl")
         pbm.bool("noDomain")

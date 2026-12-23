@@ -1,6 +1,9 @@
 package io.nekohasekai.sagernet.bg.carrier
 
 import android.content.Context
+import android.os.SystemClock
+import android.system.Os
+import android.system.OsConstants
 import io.nekohasekai.sagernet.bg.carrier.qwdtt.vk.VkCredsProvider
 import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.ktx.Logs
@@ -12,74 +15,128 @@ import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 
 /**
- * Owns the native carrier processes that expose loopback SOCKS endpoints for
- * the selected profile, its chain hops and the profiles used by the active
- * route. They must be listening before sing-box starts and must be stopped
- * after it closes.
+ * Supervises the native carrier processes that expose loopback SOCKS endpoints for
+ * the active sing-box config. Cleans up stale pids on start, restarts crashed carriers
+ * with backoff, recycles ByeDPI on network switches/Doze wake, and reports fatal exits
+ * back to the VPN service so a dead carrier never looks "connected".
  */
 object CarrierRuntime {
 
-    private class RunningCarrier(
-        val label: String,
-        val port: Int,
-        val process: Process,
-        val logReader: Thread,
+    private const val MAX_RESTARTS = 5
+    private const val STABLE_UPTIME_MS = 60_000L
+    private const val NETWORK_RESET_DEBOUNCE_MS = 2_000L
+    private const val PID_DIR_NAME = "carrier-pids"
+
+    private val WARN_PATTERNS = listOf(
+        "error", "invalid", "failed", "pool is full", "timeout",
+        "not resolved", "different addresses", "sigpipe", "assert",
+        "refused", "cannot",
     )
 
+    private class RunningCarrier(
+        val spec: CarrierSpec,
+        @Volatile var process: Process,
+        @Volatile var logReader: Thread,
+        val pidFile: File,
+        @Volatile var startedAtMs: Long = SystemClock.elapsedRealtime(),
+        @Volatile var restartCount: Int = 0,
+    )
+
+    private val lock = Any()
+    private val generation = AtomicLong(0L)
     private val running = ArrayList<RunningCarrier>()
-    private var watchdog: Thread? = null
+    @Volatile private var watchdog: Thread? = null
+    @Volatile private var resetThread: Thread? = null
+    private var appContext: Context? = null
+    private var onFatalExit: ((String) -> Unit)? = null
+    private var lastNetworkResetMs = 0L
 
     @Volatile
     private var active = false
 
-    @Synchronized
-    fun start(profile: ProxyEntity, context: Context) {
+    fun start(
+        profile: ProxyEntity,
+        carrierPorts: Map<Long, Int>,
+        context: Context,
+        onFatal: ((String) -> Unit)? = null,
+    ) {
         stop()
-        val specs = CarrierPlan.collect(profile)
-        if (specs.isEmpty()) return
-        CarrierPlan.checkPorts(specs)
-
-        active = true
-        try {
-            for (spec in specs) {
-                when (val outbound = spec.outbound) {
-                    is ByeDpi -> startByeDpi(spec, outbound, context)
-                    is Qwdtt -> startQwdtt(spec, outbound, context)
-                    else -> Unit
+        val appCtx = context.applicationContext
+        val specs = CarrierPlan.collect(profile, carrierPorts)
+        synchronized(lock) {
+            cleanupStalePids(appCtx)
+            if (specs.isEmpty()) return
+            CarrierPlan.checkPorts(specs)
+            val gen = generation.incrementAndGet()
+            appContext = appCtx
+            onFatalExit = onFatal
+            active = true
+            try {
+                for (spec in specs) {
+                    running.add(launchCarrier(spec, appCtx, gen))
                 }
+            } catch (error: Throwable) {
+                stopLocked()
+                throw error
             }
-        } catch (error: Throwable) {
-            stop()
-            throw error
+            startWatchdog(gen)
         }
-        startWatchdog()
     }
 
-    private fun register(label: String, port: Int, process: Process, reader: Thread) {
-        running.add(RunningCarrier(label, port, process, reader))
+    /** Backwards-compatible overload when no GeneratedConfig port map was built. */
+    fun start(profile: ProxyEntity, context: Context) {
+        val specs = CarrierPlan.collect(profile)
+        val map = LinkedHashMap<Long, Int>()
+        for (spec in specs) map[spec.profileId] = spec.port
+        start(profile, map, context, null)
     }
 
-    private fun startByeDpi(spec: CarrierSpec, byedpi: ByeDpi, context: Context) {
-        val port = byedpi.serverPort
+    private fun launchCarrier(spec: CarrierSpec, context: Context, gen: Long): RunningCarrier =
+        when (val outbound = spec.outbound) {
+            is ByeDpi -> startByeDpi(spec, outbound, context, gen)
+            is Qwdtt -> startQwdtt(spec, outbound, context, gen)
+            else -> error("Unsupported carrier type: ${outbound.type}")
+        }
+
+    private fun pidDir(context: Context): File = File(context.filesDir, PID_DIR_NAME).apply { mkdirs() }
+
+    private fun startByeDpi(spec: CarrierSpec, byedpi: ByeDpi, context: Context, gen: Long): RunningCarrier {
+        val port = spec.port
         ensurePortFree(spec, port, "ByeDPI")
-        val args = byedpi.startArgs(context).drop(1).toTypedArray()
+        val pidFile = File(pidDir(context), "byedpi-${spec.profileId}.pid")
+        pidFile.delete()
+        val args = byedpi.startArgs(context, portOverride = port, pidFile = pidFile.absolutePath)
+            .drop(1)
+            .toTypedArray()
         val process = startProcess(context, "libciadpi.so", args, "ByeDPI")
+        writePidFallback(pidFile, process)
         val reader = logReader(process, "ByeDPI")
-        register(spec.label, port, process, reader)
         Logs.i("Carrier: starting ${spec.label} on 127.0.0.1:$port")
 
-        if (!waitForPort(port, 5_000, process)) {
+        val ready = try {
+            waitForPort(port, 5_000, process, gen)
+        } catch (error: Throwable) {
+            killAndReap(process, reader, pidFile, spec.label)
+            throw error
+        }
+        if (!ready) {
+            killAndReap(process, reader, pidFile, spec.label)
             error("${spec.label}: ByeDPI ${exitReason(process)} on 127.0.0.1:$port")
         }
         if (!process.isAlive) {
+            killAndReap(process, reader, pidFile, spec.label)
             error("${spec.label}: ByeDPI exited before the tunnel was ready (code ${exitCode(process)})")
         }
+        return RunningCarrier(spec, process, reader, pidFile)
     }
 
-    private fun startQwdtt(spec: CarrierSpec, qwdtt: Qwdtt, context: Context) {
-        ensurePortFree(spec, qwdtt.socksPort, "qWDTT")
+    private fun startQwdtt(spec: CarrierSpec, qwdtt: Qwdtt, context: Context, gen: Long): RunningCarrier {
+        val port = spec.port
+        ensurePortFree(spec, port, "qWDTT")
         val accountMode = qwdtt.vkAuthMode.equals("account", ignoreCase = true)
         var credsFile = qwdtt.vkCredsFile
         var hashes = qwdtt.vkHashes
@@ -98,22 +155,90 @@ object CarrierRuntime {
             }
         }
 
-        val args = qwdtt.startArgs(context, credsFile, hashes)
+        val pidFile = File(pidDir(context), "qwdtt-${spec.profileId}.pid")
+        pidFile.delete()
+        val rawArgs = qwdtt.startArgs(context, credsFile, hashes)
+        val args = overrideQwdttSocksPort(rawArgs, port)
         val process = startProcess(context, "libclient.so", args, "qWDTT")
+        writePidFallback(pidFile, process)
         val reader = logReader(process, "qWDTT")
-        register(spec.label, qwdtt.socksPort, process, reader)
-        Logs.i("Carrier: starting ${spec.label} on 127.0.0.1:${qwdtt.socksPort}")
+        Logs.i("Carrier: starting ${spec.label} on 127.0.0.1:$port")
 
-        if (!waitForPort(qwdtt.socksPort, 30_000, process)) {
-            error("${spec.label}: qWDTT ${exitReason(process)} on 127.0.0.1:${qwdtt.socksPort}")
+        val ready = try {
+            waitForPort(port, 30_000, process, gen)
+        } catch (error: Throwable) {
+            killAndReap(process, reader, pidFile, spec.label)
+            throw error
+        }
+        if (!ready) {
+            killAndReap(process, reader, pidFile, spec.label)
+            error("${spec.label}: qWDTT ${exitReason(process)} on 127.0.0.1:$port")
         }
         if (!process.isAlive) {
+            killAndReap(process, reader, pidFile, spec.label)
             error("${spec.label}: qWDTT exited before the tunnel was ready (code ${exitCode(process)})")
+        }
+        return RunningCarrier(spec, process, reader, pidFile)
+    }
+
+    private fun overrideQwdttSocksPort(args: Array<String>, port: Int): Array<String> {
+        val copy = args.copyOf()
+        for (i in 0 until copy.size - 1) {
+            if (copy[i] == "-socks") {
+                copy[i + 1] = "127.0.0.1:$port"
+                break
+            }
+        }
+        return copy
+    }
+
+    private fun writePidFallback(pidFile: File, process: Process) {
+        val pid = extractPid(process) ?: return
+        runCatching {
+            if (!pidFile.exists()) pidFile.writeText(pid.toString())
         }
     }
 
+    private fun extractPid(process: Process): Int? {
+        val match = Regex("pid=(\\d+)").find(process.toString())
+        return match?.groupValues?.getOrNull(1)?.toIntOrNull()
+    }
+
+    /** Kills any orphan libciadpi.so / libclient.so left behind by a killed :bg process. */
+    private fun cleanupStalePids(context: Context) {
+        val dir = File(context.filesDir, PID_DIR_NAME)
+        val files = dir.listFiles { f -> f.isFile && f.name.endsWith(".pid") } ?: return
+        for (file in files) {
+            try {
+                val pid = file.readText().trim().toIntOrNull()
+                if (pid != null && pid > 1 && isOurCarrierPid(pid)) {
+                    Logs.w("Carrier: terminating stale orphan pid=$pid (${file.name})")
+                    runCatching { Os.kill(pid, OsConstants.SIGTERM) }
+                    val deadline = SystemClock.elapsedRealtime() + 500L
+                    while (SystemClock.elapsedRealtime() < deadline && isOurCarrierPid(pid)) {
+                        Thread.sleep(40)
+                    }
+                    if (isOurCarrierPid(pid)) {
+                        runCatching { Os.kill(pid, OsConstants.SIGKILL) }
+                        Thread.sleep(60)
+                    }
+                }
+            } catch (_: Throwable) {
+            } finally {
+                file.delete()
+            }
+        }
+    }
+
+    private fun isOurCarrierPid(pid: Int): Boolean {
+        val cmdlineFile = File("/proc/$pid/cmdline")
+        if (!cmdlineFile.canRead()) return false
+        val raw = runCatching { cmdlineFile.readText() }.getOrNull() ?: return false
+        return raw.contains("libciadpi.so") || raw.contains("libclient.so")
+    }
+
     private fun ensurePortFree(spec: CarrierSpec, port: Int, tag: String) {
-        if (port <= 0) error("${spec.label}: $tag has no local port")
+        if (port !in 1..65535) error("${spec.label}: $tag has no valid local port ($port)")
         val free = try {
             ServerSocket().use { socket ->
                 socket.reuseAddress = true
@@ -157,7 +282,8 @@ object CarrierRuntime {
         try {
             process.inputStream.bufferedReader().useLines { lines ->
                 lines.forEach { line ->
-                    if (line.contains("error", true) || line.contains("invalid", true) || line.contains("failed", true)) {
+                    val lower = line.lowercase()
+                    if (WARN_PATTERNS.any { it in lower }) {
                         Logs.w("$tag: $line")
                     } else {
                         Logs.d("$tag: $line")
@@ -167,72 +293,216 @@ object CarrierRuntime {
         } catch (_: Throwable) {
             // process closed
         }
-    }, "${tag}Log").also { it.start() }
+    }, "${tag}Log").also {
+        it.isDaemon = true
+        it.start()
+    }
 
-    /** Logs a carrier that dies while the tunnel is supposed to be running. */
-    private fun startWatchdog() {
+    /** Restarts any carrier that crashes while active; reports fatal failure if it cannot recover. */
+    private fun startWatchdog(gen: Long) {
         watchdog = Thread({
-            val reported = HashSet<String>()
-            while (active) {
+            while (active && generation.get() == gen) {
                 try {
-                    Thread.sleep(3_000)
+                    Thread.sleep(2_000)
                 } catch (_: InterruptedException) {
                     return@Thread
                 }
-                val snapshot = synchronized(this) { running.toList() }
-                for (carrier in snapshot) {
-                    if (!carrier.process.isAlive && active && reported.add(carrier.label)) {
-                        Logs.e(
-                            "Carrier ${carrier.label} exited unexpectedly " +
-                                "(code ${runCatching { carrier.process.exitValue() }.getOrNull()})",
-                        )
-                    }
+                if (!active || generation.get() != gen) return@Thread
+                val dead = synchronized(lock) {
+                    if (!active || generation.get() != gen) emptyList()
+                    else running.filter { !it.process.isAlive }
+                }
+                for (carrier in dead) {
+                    if (!active || generation.get() != gen || Thread.currentThread().isInterrupted) return@Thread
+                    recoverDeadCarrier(carrier, gen)
                 }
             }
-        }, "CarrierWatchdog").also {
+        }, "CarrierWatchdog-$gen").also {
             it.isDaemon = true
             it.start()
         }
     }
 
-    /** Whether any native carrier is supposed to be listening right now. */
-    @Synchronized
-    fun hasCarriers(): Boolean = running.isNotEmpty()
+    private fun recoverDeadCarrier(carrier: RunningCarrier, gen: Long) {
+        val code = exitCode(carrier.process)
+        val uptime = SystemClock.elapsedRealtime() - carrier.startedAtMs
+        if (uptime >= STABLE_UPTIME_MS) carrier.restartCount = 0
+        val attempt = carrier.restartCount + 1
+        Logs.w("Carrier ${carrier.spec.label} exited unexpectedly (code $code, uptime ${uptime / 1000}s)")
 
-    @Synchronized
+        if (attempt > MAX_RESTARTS) {
+            val reason = "${carrier.spec.label} stopped working after $MAX_RESTARTS restart attempts"
+            Logs.e(reason)
+            val callback = synchronized(lock) {
+                if (!active || generation.get() != gen) return
+                active = false
+                onFatalExit
+            }
+            callback?.invoke(reason)
+            return
+        }
+
+        val backoffMs = (500L shl (attempt - 1)).coerceAtMost(8_000L)
+        try {
+            Thread.sleep(backoffMs)
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            return
+        }
+
+        val ctx = synchronized(lock) {
+            if (!active || generation.get() != gen || carrier !in running || carrier.process.isAlive) return
+            appContext
+        } ?: return
+
+        try {
+            synchronized(lock) {
+                if (!active || generation.get() != gen || carrier !in running || carrier.process.isAlive) return
+                killAndReap(carrier.process, carrier.logReader, carrier.pidFile, carrier.spec.label)
+                val replacement = launchCarrier(carrier.spec, ctx, gen)
+                carrier.process = replacement.process
+                carrier.logReader = replacement.logReader
+                carrier.startedAtMs = SystemClock.elapsedRealtime()
+                carrier.restartCount = attempt
+            }
+            Logs.i("Carrier ${carrier.spec.label} restarted (attempt $attempt/$MAX_RESTARTS)")
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            return
+        } catch (error: Throwable) {
+            if (!active || generation.get() != gen) return
+            Logs.e("Carrier ${carrier.spec.label} restart failed: ${error.message}")
+            carrier.restartCount = attempt
+            if (attempt >= MAX_RESTARTS) {
+                val callback = synchronized(lock) {
+                    if (!active || generation.get() != gen) return
+                    active = false
+                    onFatalExit
+                }
+                callback?.invoke("${carrier.spec.label}: ${error.message ?: "restart failed"}")
+            }
+        }
+    }
+
+    /**
+     * Recycles running ByeDPI processes when the active network changes (Wi-Fi <-> LTE)
+     * or the device wakes from Doze, dropping dead sockets and resetting ciadpi's -A cache.
+     */
+    fun onNetworkReset() {
+        val gen = synchronized(lock) {
+            if (!active || running.none { it.spec.outbound is ByeDpi }) return
+            val now = SystemClock.elapsedRealtime()
+            if (now - lastNetworkResetMs < NETWORK_RESET_DEBOUNCE_MS) return
+            lastNetworkResetMs = now
+            generation.get()
+        }
+        resetThread = Thread({
+            synchronized(lock) {
+                if (!active || generation.get() != gen) return@Thread
+                val ctx = appContext ?: return@Thread
+                for (carrier in running) {
+                    if (!active || generation.get() != gen) return@Thread
+                    if (carrier.spec.outbound !is ByeDpi) continue
+                    try {
+                        killAndReap(carrier.process, carrier.logReader, carrier.pidFile, carrier.spec.label)
+                        val replacement = launchCarrier(carrier.spec, ctx, gen)
+                        carrier.process = replacement.process
+                        carrier.logReader = replacement.logReader
+                        carrier.startedAtMs = SystemClock.elapsedRealtime()
+                        Logs.i("Carrier ${carrier.spec.label} recycled after network reset")
+                    } catch (_: InterruptedException) {
+                        Thread.currentThread().interrupt()
+                        return@Thread
+                    } catch (error: Throwable) {
+                        Logs.w("Carrier ${carrier.spec.label} recycle failed: ${error.message}")
+                    }
+                }
+            }
+        }, "CarrierNetReset-$gen").apply {
+            isDaemon = true
+            start()
+        }
+    }
+
+    /** Whether any native carrier is supposed to be listening right now. */
+    fun hasCarriers(): Boolean = synchronized(lock) { running.isNotEmpty() }
+
+    /** The live loopback port currently bound for [profileId], or null when not running. */
+    fun portFor(profileId: Long): Int? = synchronized(lock) {
+        running.firstOrNull { it.spec.profileId == profileId }?.spec?.port
+    }
+
+    /** Non-blocking stop for Android Main-thread callbacks (Service.onDestroy) to prevent ANR. */
+    fun stopAsync() {
+        active = false
+        generation.incrementAndGet()
+        watchdog?.interrupt()
+        resetThread?.interrupt()
+        Thread({ stop() }, "CarrierStopAsync").apply {
+            isDaemon = true
+            start()
+        }
+    }
+
     fun stop() {
         active = false
+        generation.incrementAndGet()
+        watchdog?.interrupt()
+        resetThread?.interrupt()
+        synchronized(lock) {
+            stopLocked()
+        }
+    }
+
+    private fun stopLocked() {
+        active = false
+        onFatalExit = null
         watchdog?.interrupt()
         watchdog = null
+        resetThread?.interrupt()
+        resetThread = null
         for (carrier in running) {
-            stopProcess(carrier)
+            killAndReap(carrier.process, carrier.logReader, carrier.pidFile, carrier.spec.label)
         }
         running.clear()
+        appContext = null
     }
 
-    private fun stopProcess(carrier: RunningCarrier) {
+    private fun killAndReap(process: Process, reader: Thread, pidFile: File, label: String) {
         try {
-            carrier.process.destroy()
-            if (!carrier.process.waitFor(2, java.util.concurrent.TimeUnit.SECONDS)) {
-                carrier.process.destroyForcibly()
+            process.destroy()
+            if (!process.waitFor(2, TimeUnit.SECONDS)) {
+                process.destroyForcibly()
+                process.waitFor(1, TimeUnit.SECONDS)
             }
+        } catch (_: InterruptedException) {
+            process.destroyForcibly()
+            Thread.currentThread().interrupt()
         } catch (error: Throwable) {
-            Logs.w("${carrier.label} stop failed: ${error.message}")
+            Logs.w("$label stop failed: ${error.message}")
+        } finally {
+            runCatching { pidFile.delete() }
         }
-        carrier.logReader.join(1_000)
+        runCatching { reader.join(500) }
     }
 
-    private fun waitForPort(port: Int, timeoutMs: Long, process: Process? = null): Boolean {
-        val deadline = System.currentTimeMillis() + timeoutMs
-        while (System.currentTimeMillis() < deadline) {
-            if (process != null && !process.isAlive) return false
+    private fun waitForPort(port: Int, timeoutMs: Long, process: Process, gen: Long): Boolean {
+        val deadline = SystemClock.elapsedRealtime() + timeoutMs
+        while (SystemClock.elapsedRealtime() < deadline) {
+            if (!active || generation.get() != gen || Thread.currentThread().isInterrupted) return false
+            if (!process.isAlive) return false
             try {
                 Socket().use { socket ->
                     socket.connect(InetSocketAddress("127.0.0.1", port), 250)
                 }
                 return true
             } catch (_: Throwable) {
-                Thread.sleep(50)
+                try {
+                    Thread.sleep(50)
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    return false
+                }
             }
         }
         return false

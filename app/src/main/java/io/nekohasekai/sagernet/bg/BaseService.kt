@@ -96,6 +96,7 @@ class BaseService {
                 Action.RESET_UPSTREAM_CONNECTIONS -> afterStart {
                     runOnDefaultDispatcher {
                         proxy?.boxOrNull?.resetNetwork()
+                        io.nekohasekai.sagernet.bg.carrier.CarrierRuntime.onNetworkReset()
                         runOnMainDispatcher {
                             Util.collapseStatusBar(ctx)
                             Toast.makeText(ctx, R.string.reset_upstream_connections_done, Toast.LENGTH_SHORT)
@@ -162,6 +163,7 @@ class BaseService {
                     box.wake()
                     if (DataStore.configurationStore.getBoolean(Key.WAKE_RESET_CONNECTIONS, true)) {
                         box.resetNetwork()
+                        io.nekohasekai.sagernet.bg.carrier.CarrierRuntime.onNetworkReset()
                     }
                 }
             }

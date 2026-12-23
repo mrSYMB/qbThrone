@@ -21,7 +21,8 @@ class ByeDpi : Outbound("byedpi") {
 
     @JvmField var mode: String = "cmd"
     @JvmField var args: String = "-o1 -a1 -r-5+se"
-    @JvmField var maxConnections: Int = 512
+    @JvmField var maxConnections: Int = ByeDpiArgsBuilder.DEFAULT_MAX_CONNECTIONS
+    @JvmField var disableUdp: Boolean = false
     @JvmField var bufferSize: Int = 16384
     @JvmField var defaultTtl: Int = 0
     @JvmField var noDomain: Boolean = false
@@ -58,10 +59,14 @@ class ByeDpi : Outbound("byedpi") {
     override fun hasServerEndpoint(): Boolean = false
 
     override fun build(ctx: BuildContext): BuildResult {
+        if (serverPort !in 1..65535) {
+            return BuildResult(JsonObject(), "ByeDPI local port must be between 1 and 65535")
+        }
         val obj = JsonObject()
         obj["type"] = "socks"
         obj["server"] = "127.0.0.1"
         obj["server_port"] = serverPort
+        if (disableUdp) obj["network"] = "tcp"
         return BuildResult(obj)
     }
 
@@ -71,6 +76,7 @@ class ByeDpi : Outbound("byedpi") {
         if (obj.contains("mode")) mode = obj.string("mode")
         if (obj.contains("args")) args = obj.string("args")
         if (obj.contains("max_connections")) maxConnections = obj.int("max_connections")
+        if (obj.contains("disable_udp")) disableUdp = obj.bool("disable_udp")
         if (obj.contains("buffer_size")) bufferSize = obj.int("buffer_size")
         if (obj.contains("default_ttl")) defaultTtl = obj.int("default_ttl")
         if (obj.contains("no_domain")) noDomain = obj.bool("no_domain")
@@ -110,6 +116,7 @@ class ByeDpi : Outbound("byedpi") {
         obj["mode"] = mode
         if (args.isNotEmpty()) obj["args"] = args
         obj["max_connections"] = maxConnections
+        if (disableUdp) obj["disable_udp"] = true
         obj["buffer_size"] = bufferSize
         obj["default_ttl"] = defaultTtl
         obj["no_domain"] = noDomain
@@ -141,9 +148,13 @@ class ByeDpi : Outbound("byedpi") {
         val url = LinkParser.parse(link)
         if (!url.isValid) return false
         server = "127.0.0.1"
-        serverPort = url.port(1082)
-        args = url.query.value("args")
+        serverPort = url.port(1082).coerceIn(1, 65535)
+        if (url.query.has("args")) args = url.query.value("args")
         if (url.query.value("mode").isNotEmpty()) mode = url.query.value("mode")
+        if (url.query.has("disable_udp")) {
+            val raw = url.query.value("disable_udp")
+            disableUdp = raw == "1" || raw.equals("true", ignoreCase = true)
+        }
         url.fragment?.let { name = it }
         return true
     }
@@ -155,11 +166,16 @@ class ByeDpi : Outbound("byedpi") {
         if (name.isNotEmpty()) url.fragment = name
         if (mode.isNotEmpty()) url.addQueryItem("mode", mode)
         if (args.isNotEmpty()) url.addQueryItem("args", args)
+        if (disableUdp) url.addQueryItem("disable_udp", "1")
         return url.build()
     }
 
     /** The argv passed to ciadpi. The loopback listener is always ours. */
-    fun startArgs(context: Context, portOverride: Int = serverPort): Array<String> =
+    fun startArgs(
+        context: Context,
+        portOverride: Int = serverPort,
+        pidFile: String? = null,
+    ): Array<String> =
         ByeDpiArgsBuilder.build(
             ByeDpiSettings(
                 mode = mode,
@@ -167,6 +183,7 @@ class ByeDpi : Outbound("byedpi") {
                 ip = "127.0.0.1",
                 port = portOverride,
                 maxConnections = maxConnections,
+                disableUdp = disableUdp,
                 bufferSize = bufferSize,
                 defaultTtl = defaultTtl,
                 noDomain = noDomain,
@@ -192,5 +209,6 @@ class ByeDpi : Outbound("byedpi") {
                 udpFakeCount = udpFakeCount,
                 dropSack = dropSack,
             ),
+            pidFile = pidFile,
         )
 }

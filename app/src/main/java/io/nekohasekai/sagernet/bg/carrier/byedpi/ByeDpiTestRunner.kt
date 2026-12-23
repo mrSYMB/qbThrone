@@ -1,12 +1,16 @@
 package io.nekohasekai.sagernet.bg.carrier.byedpi
 
 import android.content.Context
+import android.os.SystemClock
 import io.nekohasekai.sagernet.ktx.Logs
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
@@ -36,6 +40,10 @@ data class ByeDpiStrategyResult(
     val siteResults: MutableList<ByeDpiSiteResult> = mutableListOf(),
 ) {
     val percent: Int get() = if (total == 0) 0 else success * 100 / total
+
+    fun snapshot(): ByeDpiStrategyResult = copy(
+        siteResults = siteResults.mapTo(mutableListOf()) { it.copy() },
+    )
 }
 
 data class ByeDpiTestProgress(
@@ -52,6 +60,7 @@ object ByeDpiTestRunner {
 
     private class StartedProxy(
         val process: Process,
+        val reader: Thread,
         val lastLine: AtomicReference<String>,
     )
 
@@ -76,18 +85,27 @@ object ByeDpiTestRunner {
                 },
             )
         }
-        onProgress(ByeDpiTestProgress(results, 0, true))
+        fun emit(current: Int, running: Boolean) {
+            onProgress(ByeDpiTestProgress(results.map { it.snapshot() }, current, running))
+        }
+        emit(0, true)
 
         for ((index, command) in commands.withIndex()) {
+            if (!isActive) throw CancellationException()
             val result = results[index]
             val port = freePort()
             val proxy = startProxy(context, command, port)
+            val cancelHook = currentCoroutineContext()[kotlinx.coroutines.Job]?.invokeOnCompletion { cause ->
+                if (cause != null) stopProxy(proxy)
+            }
             try {
                 if (!waitForPort(port, START_TIMEOUT_MS, proxy.process)) {
+                    stopProxy(proxy)
                     result.error = "proxy did not start" + proxy.lastLine.get()?.let { ": $it" }.orEmpty()
                 } else {
                     delay(settings.testDelaySec.coerceAtLeast(0) * 1_000L)
                     if (!proxy.process.isAlive) {
+                        stopProxy(proxy)
                         result.error = "proxy exited: " + (proxy.lastLine.get() ?: "no output")
                     } else {
                         val gate = Semaphore(concurrency)
@@ -97,6 +115,7 @@ object ByeDpiTestRunner {
                                     gate.withPermit {
                                         var success = 0
                                         repeat(requests) {
+                                            if (!isActive) throw CancellationException()
                                             if (checkSite(site, port, timeout)) success++
                                         }
                                         success
@@ -113,16 +132,19 @@ object ByeDpiTestRunner {
                     }
                 }
             } catch (error: Throwable) {
-                if (error is kotlinx.coroutines.CancellationException) throw error
+                if (error is CancellationException) throw error
                 result.error = error.message ?: error::class.java.simpleName
                 Logs.w("ByeDPI test $command failed: ${result.error}")
             } finally {
-                stopProxy(proxy.process)
+                cancelHook?.dispose()
+                stopProxy(proxy)
                 result.completed = true
-                onProgress(ByeDpiTestProgress(results, index + 1, index + 1 < commands.size))
+                if (isActive) {
+                    emit(index + 1, index + 1 < commands.size)
+                }
             }
         }
-        results
+        results.map { it.snapshot() }
     }
 
     private fun commands(context: Context, settings: ByeDpiSettings): List<String> {
@@ -150,7 +172,7 @@ object ByeDpiTestRunner {
         builder.environment()["LD_LIBRARY_PATH"] = context.applicationInfo.nativeLibraryDir
         val process = builder.start()
         val lastLine = AtomicReference<String>()
-        Thread({
+        val reader = Thread({
             try {
                 process.inputStream.bufferedReader().useLines { lines ->
                     lines.forEach { line ->
@@ -160,28 +182,36 @@ object ByeDpiTestRunner {
                 }
             } catch (_: Throwable) {
             }
-        }, "ByeDpiTestLog").start()
-        return StartedProxy(process, lastLine)
+        }, "ByeDpiTestLog").apply {
+            isDaemon = true
+            start()
+        }
+        return StartedProxy(process, reader, lastLine)
     }
 
-    private fun stopProxy(process: Process) {
+    private fun stopProxy(proxy: StartedProxy) {
         runCatching {
-            process.destroy()
-            if (!process.waitFor(1, TimeUnit.SECONDS)) process.destroyForcibly()
+            proxy.process.destroy()
+            if (!proxy.process.waitFor(1, TimeUnit.SECONDS)) {
+                proxy.process.destroyForcibly()
+                proxy.process.waitFor(1, TimeUnit.SECONDS)
+            }
         }
+        runCatching { proxy.reader.join(500) }
     }
 
     private fun freePort(): Int = ServerSocket(0).use { it.localPort }
 
-    private fun waitForPort(port: Int, timeoutMs: Long, process: Process): Boolean {
-        val deadline = System.currentTimeMillis() + timeoutMs
-        while (System.currentTimeMillis() < deadline) {
+    private suspend fun waitForPort(port: Int, timeoutMs: Long, process: Process): Boolean {
+        val deadline = SystemClock.elapsedRealtime() + timeoutMs
+        while (SystemClock.elapsedRealtime() < deadline) {
+            if (!currentCoroutineContext().isActive) throw CancellationException()
             if (!process.isAlive) return false
             try {
                 Socket().use { it.connect(InetSocketAddress("127.0.0.1", port), 150) }
                 return true
             } catch (_: Throwable) {
-                Thread.sleep(50)
+                delay(50)
             }
         }
         return false
@@ -192,7 +222,7 @@ object ByeDpiTestRunner {
      * roots return 404/403 while the tunnel is healthy, so the status code says nothing here;
      * this matches ByeByeDPI's SiteCheckUtils.
      */
-    private fun checkSite(site: String, port: Int, timeoutSec: Int): Boolean {
+    private suspend fun checkSite(site: String, port: Int, timeoutSec: Int): Boolean {
         val formatted = if (site.startsWith("http://") || site.startsWith("https://")) site else "https://$site"
         val url = try {
             URL(formatted)
@@ -217,19 +247,21 @@ object ByeDpiTestRunner {
                     val buffer = ByteArray(8192)
                     val limit = if (declaredLength > 0) declaredLength else MAX_BODY
                     while (actualLength < limit) {
+                        if (!currentCoroutineContext().isActive) throw CancellationException()
                         val remaining = limit - actualLength
-                        val toRead = minOf(buffer.size.toLong(), remaining).toInt()
-                        val read = input.read(buffer, 0, toRead)
-                        if (read < 0) break
+                        val read = input.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
+                        if (read == -1) break
                         actualLength += read
                     }
                 }
             }
-            declaredLength <= 0L || actualLength >= declaredLength
-        } catch (_: Exception) {
+            declaredLength <= 0 || actualLength >= declaredLength
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Throwable) {
             false
         } finally {
-            connection?.disconnect()
+            runCatching { connection?.disconnect() }
         }
     }
 }

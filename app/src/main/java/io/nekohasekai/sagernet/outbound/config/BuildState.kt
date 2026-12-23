@@ -127,6 +127,9 @@ internal class BuildState(val forTest: Boolean, val ports: PortLease) {
     var singToXrayTransitioned = false
     var xrayToSingTransitioned = false
     var proxyUsesXray = false
+    var hasByeDpi = false
+    var proxyIsByeDpi = false
+    val carrierPorts = LinkedHashMap<Long, Int>()
     val prerequisites = Prerequisites()
 
     var error = ""

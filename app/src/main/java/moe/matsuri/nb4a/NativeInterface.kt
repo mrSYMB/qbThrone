@@ -187,6 +187,7 @@ class NativeInterface : PlatformInterface {
         if (lastResetNetwork == network) return
         lastResetNetwork = network
         DataStore.baseService?.data?.proxy?.boxOrNull?.resetNetwork()
+        io.nekohasekai.sagernet.bg.carrier.CarrierRuntime.onNetworkReset()
     }
 
     override fun getInterfaces(): NetworkInterfaceIterator {

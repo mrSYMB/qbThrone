@@ -66,7 +66,14 @@ class ProxyInstance(profile: ProxyEntity, var service: BaseService.Interface? = 
     override fun launch() {
         val carrierContext = service as? Context
             ?: error("carrier runtime needs a service context")
-        CarrierRuntime.start(profile, carrierContext)
+        CarrierRuntime.start(profile, config.carrierPorts, carrierContext) { reason ->
+            io.nekohasekai.sagernet.ktx.runOnMainDispatcher {
+                val active = service
+                if (active != null && active.data.proxy === this@ProxyInstance) {
+                    active.failRunner(reason)
+                }
+            }
+        }
         try {
             super.launch() // start box
         } catch (error: Throwable) {

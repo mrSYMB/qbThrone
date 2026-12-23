@@ -1,72 +1,203 @@
 package io.nekohasekai.sagernet.bg.carrier.byedpi
 
-/** Builds the ciadpi argv from the global ByeDPI settings. */
+/** Builds the ciadpi argv from ByeDPI profile settings or a strategy string. */
 object ByeDpiArgsBuilder {
 
-    fun build(settings: ByeDpiSettings): Array<String> =
+    const val DEFAULT_MAX_CONNECTIONS = 2048
+
+    private val LONG_NO_ARG_FLAGS = setOf(
+        "--daemon", "--no-domain", "--no-ipv6", "--no-udp", "--help", "--version",
+        "--transparent", "--tfo", "--md5sig", "--wait-send", "--drop-sack",
+    )
+
+    private const val SHORT_NO_ARG_CHARS = "DNXUhvEFSZY"
+
+    fun build(settings: ByeDpiSettings, pidFile: String? = null): Array<String> =
         if (settings.mode.equals("cmd", ignoreCase = true)) {
-            fromCommand(settings.cmdArgs, settings.ip, settings.port)
+            fromCommand(
+                command = settings.cmdArgs,
+                fallbackIp = settings.ip,
+                fallbackPort = settings.port,
+                maxConnections = settings.maxConnections,
+                disableUdp = settings.disableUdp,
+                pidFile = pidFile,
+            )
         } else {
-            withAddress(uiArgs(settings), settings.ip, settings.port)
+            withRuntimeArgs(
+                tokens = uiArgs(settings),
+                ip = settings.ip,
+                port = settings.port,
+                maxConnections = settings.maxConnections,
+                disableUdp = settings.disableUdp,
+                pidFile = pidFile,
+            )
         }
 
-    fun fromCommand(command: String, fallbackIp: String, fallbackPort: Int): Array<String> {
-        val blacklist = setOf("--help", "--version", "-h", "-v")
-        val tokens = stripAddress(
-            shellSplit(command)
-                .dropWhile { !it.startsWith("-") }
-                .filterNot { it in blacklist },
+    fun fromCommand(
+        command: String,
+        fallbackIp: String,
+        fallbackPort: Int,
+        maxConnections: Int = DEFAULT_MAX_CONNECTIONS,
+        disableUdp: Boolean = false,
+        pidFile: String? = null,
+    ): Array<String> {
+        val tokens = sanitizeTokens(
+            shellSplit(command).dropWhile { !it.startsWith("-") },
         )
-        return withAddress(tokens, fallbackIp, fallbackPort)
+        return withRuntimeArgs(
+            tokens = tokens,
+            ip = fallbackIp,
+            port = fallbackPort,
+            maxConnections = maxConnections,
+            disableUdp = disableUdp,
+            pidFile = pidFile,
+        )
     }
 
     /**
-     * The loopback listener belongs to the profile, not to the pasted strategy: a port or IP in
-     * the command would make ciadpi listen somewhere sing-box does not dial.
+     * Strips flags owned by the app supervisor so a pasted strategy cannot move the
+     * loopback listener, fork into an unmanaged background daemon, hijack pidfiles,
+     * enable transparent proxy mode, or print help/version and exit.
      */
-    private fun stripAddress(tokens: List<String>): List<String> {
+    internal fun sanitizeTokens(tokens: List<String>): List<String> {
         val result = ArrayList<String>(tokens.size)
         var index = 0
         while (index < tokens.size) {
             val token = tokens[index]
-            when {
-                token == "--" -> {
-                    result.addAll(tokens.subList(index, tokens.size))
-                    break
-                }
-                token == "-i" || token == "-p" || token == "--ip" || token == "--port" ->
-                    index += if (index + 1 < tokens.size) 2 else 1
-                token.startsWith("--ip=") || token.startsWith("--port=") -> index++
-                token.startsWith("-i") && token.length > 2 -> index++
-                token.startsWith("-p") && token.length > 2 -> index++
-                else -> {
-                    result.add(token)
-                    index++
-                }
+            if (token == "--") {
+                result.addAll(tokens.subList(index, tokens.size))
+                break
             }
+            if (token.startsWith("--")) {
+                val eq = token.indexOf('=')
+                val key = if (eq >= 0) token.substring(0, eq) else token
+                val hasValue = eq >= 0
+                val isStrippedWithArg = key == "--ip" ||
+                    (key.length >= 4 && "--port".startsWith(key)) ||
+                    (key.length >= 5 && "--pidfile".startsWith(key))
+                val isStrippedNoArg = (key.length >= 6 && "--daemon".startsWith(key)) ||
+                    (key.length >= 7 && "--transparent".startsWith(key)) ||
+                    (key.length >= 5 && "--help".startsWith(key)) ||
+                    (key.length >= 5 && "--version".startsWith(key))
+                when {
+                    isStrippedWithArg -> index += if (!hasValue && index + 1 < tokens.size) 2 else 1
+                    isStrippedNoArg -> index++
+                    else -> {
+                        result.add(token)
+                        index++
+                        val takesArg = !hasValue && key !in LONG_NO_ARG_FLAGS
+                        if (takesArg && index < tokens.size) {
+                            result.add(tokens[index++])
+                        }
+                    }
+                }
+                continue
+            }
+            if (token.startsWith("-") && token.length >= 2) {
+                val kept = StringBuilder()
+                var pos = 1
+                var consumedNext = false
+                var keptTakesNext = false
+                while (pos < token.length) {
+                    val ch = token[pos]
+                    if (ch in SHORT_NO_ARG_CHARS) {
+                        if (ch != 'D' && ch != 'E' && ch != 'h' && ch != 'v') {
+                            kept.append(ch)
+                        }
+                        pos++
+                    } else {
+                        val rest = token.substring(pos + 1)
+                        val takesNext = rest.isEmpty() && index + 1 < tokens.size
+                        if (ch == 'i' || ch == 'p' || ch == 'w') {
+                            if (takesNext) consumedNext = true
+                        } else {
+                            kept.append(ch)
+                            kept.append(rest)
+                            if (takesNext) keptTakesNext = true
+                        }
+                        break
+                    }
+                }
+                if (kept.isNotEmpty()) {
+                    result.add("-$kept")
+                }
+                index++
+                if (consumedNext) {
+                    index++
+                } else if (keptTakesNext && index < tokens.size) {
+                    result.add(tokens[index++])
+                }
+                continue
+            }
+            result.add(token)
+            index++
         }
         return result
     }
 
-    private fun withAddress(tokens: List<String>, ip: String, port: Int): Array<String> {
-        val (cmdIp, cmdPort) = checkIpAndPort(tokens)
+    private fun withRuntimeArgs(
+        tokens: List<String>,
+        ip: String,
+        port: Int,
+        maxConnections: Int,
+        disableUdp: Boolean,
+        pidFile: String?,
+    ): Array<String> {
+        val hasMaxConn = hasFlag(tokens, short = 'c', longPrefix = "--max-conn")
+        val hasNoUdp = hasFlag(tokens, short = 'U', longPrefix = "--no-udp")
         val prefix = buildList {
-            if (cmdIp == null) addAll(listOf("--ip", ip))
-            if (cmdPort == null) addAll(listOf("--port", port.toString()))
+            add("--ip")
+            add(ip)
+            add("--port")
+            add(port.toString())
+            if (!pidFile.isNullOrBlank()) {
+                add("--pidfile")
+                add(pidFile)
+            }
+            if (!hasMaxConn && maxConnections > 0) {
+                add("--max-conn")
+                add(maxConnections.toString())
+            }
+            if (disableUdp && !hasNoUdp) {
+                add("--no-udp")
+            }
         }
         return (listOf("ciadpi") + prefix + tokens).toTypedArray()
     }
 
+    private fun hasFlag(args: List<String>, short: Char, longPrefix: String): Boolean {
+        var index = 0
+        while (index < args.size) {
+            val arg = args[index++]
+            if (arg == "--") break
+            if (arg.startsWith("--")) {
+                val key = arg.substringBefore('=')
+                if (key.length >= 5 && longPrefix.startsWith(key)) return true
+                if (key in LONG_NO_ARG_FLAGS) continue
+                if ('=' !in arg) index++
+            } else if (arg.startsWith("-") && arg.length >= 2) {
+                for (position in 1 until arg.length) {
+                    val key = arg[position]
+                    if (key == short) return true
+                    if (key in SHORT_NO_ARG_CHARS) continue
+                    if (position + 1 == arg.length) index++
+                    break
+                }
+            }
+        }
+        return false
+    }
+
     private fun uiArgs(s: ByeDpiSettings): List<String> {
         val args = mutableListOf<String>()
-        if (s.maxConnections != 0) args.add("-c${s.maxConnections}")
-        if (s.bufferSize != 0) args.add("-b${s.bufferSize}")
+        if (s.maxConnections > 0) args.add("-c${s.maxConnections}")
+        if (s.bufferSize > 0) args.add("-b${s.bufferSize}")
 
         val protocols = buildList {
             if (s.desyncHttps) add("t")
             if (s.desyncHttp) add("h")
         }
-        if (s.hosts.isNotBlank()) {
+        if (s.hosts.isNotBlank() && (s.hostsMode == "blacklist" || s.hostsMode == "whitelist")) {
             val hostStr = ":${s.hosts.replace("\n", " ")}"
             when (s.hostsMode) {
                 "blacklist" -> {
@@ -125,7 +256,7 @@ object ByeDpiArgsBuilder {
 
         args.add("-An")
 
-        if (s.desyncUdp) {
+        if (s.desyncUdp && !s.disableUdp) {
             args.add("-Ku")
             if (s.udpFakeCount != 0) args.add("-a${s.udpFakeCount}")
             args.add("-An")
@@ -135,10 +266,6 @@ object ByeDpiArgsBuilder {
 
     /** The address flags already present in a command, as ByeByeDPI's checkIpAndPortInArgs. */
     fun checkIpAndPort(args: List<String>): Pair<String?, String?> {
-        val flags = setOf(
-            "--daemon", "--no-domain", "--no-ipv6", "--no-udp", "--help", "--version",
-            "--transparent", "--tfo", "--md5sig", "--wait-send", "--drop-sack",
-        )
         var host: String? = null
         var port: String? = null
         var index = 0
@@ -147,7 +274,7 @@ object ByeDpiArgsBuilder {
             if (arg == "--") break
             if (arg.startsWith("--")) {
                 val key = arg.substringBefore('=')
-                if (flags.any { it.startsWith(key) }) continue
+                if (LONG_NO_ARG_FLAGS.any { it.startsWith(key) }) continue
                 val value = if ('=' in arg) arg.substringAfter('=') else args.getOrNull(index++)
                 when (key) {
                     "--ip" -> host = value
@@ -156,7 +283,7 @@ object ByeDpiArgsBuilder {
             } else if (arg.startsWith("-")) {
                 for (position in 1 until arg.length) {
                     val key = arg[position]
-                    if (key in "DNXUhvEFSZY") continue
+                    if (key in SHORT_NO_ARG_CHARS) continue
                     val value = arg.substring(position + 1).ifEmpty { args.getOrNull(index++) }
                     when (key) {
                         'i' -> host = value
