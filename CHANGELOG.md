@@ -1,3 +1,14 @@
+#### 2.1.2-qb.12
+
+* Carriers updated: ByeByeDPI `v.1.8.3` (`libciadpi.so`) and qWDTT `v1.5.1` (`libclient.so`)
+* ByeDPI: sing-box now resolves domains before dialing `libciadpi.so`, eliminating single-threaded `getaddrinfo()` freezes and ISP DNS leaks
+* ByeDPI: remote DNS (`dns-remote`) no longer detours through a direct ByeDPI profile, preventing desync strategies from breaking DoH/DoT
+* ByeDPI: domains routed to a ByeDPI profile in routing rules now use direct DNS in exact rule order instead of foreign remote DNS
+* ByeDPI: added **Block UDP / QUIC (TCP only)** option (`network: tcp` + `-U`), raised default max connections to `2048` and applied `--max-conn` in command-line mode too
+* Carriers: `CarrierRuntime` now supervises native processes with crash auto-restart (backoff + fatal failure reporting), recycles ByeDPI on Wi-Fi/LTE switches and Doze wake, cleans up stale orphan PIDs, and assigns conflict-free loopback ports via `PortLease`
+* Carriers: `CarrierPlan` now follows `ConfigGenerator` directly (skipping disabled rules and supporting front/landing proxies), and Per-app VPN in Proxy mode now works with carriers
+* ByeDPI tester & args: stripped `-D`/`-w`/`-E` flags, warned when VPN is active, fixed instant cancellation and error display, fixed `OkHttpClient` cleanup in `CarrierUrlTest`, and removed unused `libbyedpi.so`
+
 #### 2.1.2-qb.5
 
 * New qbThrone icon: dot-matrix `qb` with an adaptive foreground, background and monochrome layer for themed icons
